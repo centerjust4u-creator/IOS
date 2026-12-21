@@ -1,0 +1,1344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>True or False Space Shooter</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #050816; color: #e8ecff; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; min-height: 2rem; }
+  button:active { transform: scale(0.98); }
+  .arcade { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; }
+  #app {
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { flex-shrink: 0; padding: 0 8px; }
+  #hudRow {
+    margin: 0 auto; width: 100%; max-width: 64rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0;
+    white-space: nowrap;
+  }
+  .hudLabel { color: #8b93b8; font-size: 11px; }
+  #scoreVal { color: #fcd34d; font-weight: 700; font-size: 16px; }
+  #lives { display: flex; align-items: center; gap: 2px; }
+  #lives svg { width: 14px; height: 14px; }
+  .hudStat { font-size: 12px; }
+  #timerText { width: 36px; flex-shrink: 0; text-align: right; font-size: 14px; font-weight: 700; }
+  .iconBtn {
+    width: 32px; flex-shrink: 0; border-radius: 8px; padding: 2px 0; font-size: 12px;
+    border: 1px solid #232a52; background: #0d1230;
+  }
+  #timerTrackWrap { margin: 0 auto; width: 100%; max-width: 64rem; padding-bottom: 4px; }
+  #timerTrack { height: 4px; overflow: hidden; border-radius: 999px; background: #1a2150; }
+  #timerBar { height: 100%; width: 100%; border-radius: 999px; background: #22d3ee; }
+
+  /* ---------- Question ---------- */
+  #questionWrap { flex-shrink: 0; padding: 0 8px; }
+  #questionBox {
+    margin: 0 auto; width: 100%; max-width: 64rem;
+    border-radius: 12px; border: 1px solid #232a52; background: rgba(13,18,48,0.8);
+    padding: 4px 12px;
+  }
+  #questionMeta {
+    margin: 0; text-align: center; font-size: 9px; font-weight: 700;
+    letter-spacing: 0.18em; color: #67e8f9;
+  }
+  #statement {
+    margin: 0; text-align: center; font-weight: 500; line-height: 1.3;
+    font-size: clamp(0.8125rem, 3.4vw, 1rem);
+  }
+
+  /* ---------- Playfield ---------- */
+  #playfield { position: relative; margin: 0 auto; min-height: 0; width: 100%; max-width: 64rem; flex: 1; }
+  #gameCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #touchControls {
+    pointer-events: none; position: absolute; left: 0; right: 0;
+    bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) * 0);
+    display: flex; align-items: flex-end; justify-content: space-between; padding: 0 12px;
+  }
+  #moveBtns { display: flex; gap: 8px; }
+  .moveBtn {
+    pointer-events: auto; width: 44px; height: 44px; border-radius: 16px; font-size: 20px;
+    border: 1px solid #232a52; background: rgba(13,18,48,0.6); backdrop-filter: blur(4px);
+  }
+  .moveBtn:active { background: rgba(26,33,80,0.8); }
+  #fireBtn {
+    pointer-events: auto; height: 44px; border-radius: 16px; padding: 0 24px;
+    background: rgba(251,191,36,0.85); font-size: 18px; font-weight: 700; color: #2b1d02;
+    box-shadow: 0 0 20px rgba(251,191,36,0.45); backdrop-filter: blur(4px);
+  }
+
+  /* ---------- Front page ---------- */
+  #startScreen { position: absolute; inset: 0; overflow-y: auto; background: rgba(5,8,22,0.6); }
+  #startInner {
+    position: relative; margin: 0 auto; display: flex; min-height: 100%; width: 100%; max-width: 56rem;
+    flex-direction: column; justify-content: center; padding: 8px 12px;
+  }
+  #muteBtnStart {
+    position: absolute; right: 16px; top: 12px; border-radius: 8px; padding: 4px 10px; font-size: 14px;
+    border: 1px solid #232a52; background: #0d1230;
+  }
+  #gameTitle { margin: 0; text-align: center; font-weight: 700; line-height: 1; font-size: clamp(1.65rem, 7vw, 3.25rem); }
+  #gameTitle .t { color: #67e8f9; } #gameTitle .o { color: #8b93b8; } #gameTitle .f { color: #f472b6; }
+  #gameSub { margin: 6px 0 0; text-align: center; font-size: 12px; letter-spacing: 0.4em; color: #fcd34d; }
+  #gameTag { margin: 6px 0 0; text-align: center; font-size: 13px; color: #8b93b8; }
+  .chooseHead { margin: 12px 0 0; text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 0.12em; color: #fff; }
+  #partTabs { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tabCard {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border-radius: 24px; border: 3px solid #232a52; background: rgba(13,18,48,0.95);
+    padding: 10px 8px; text-align: center; color: #e8ecff; width: 100%;
+  }
+  .tabCard .tabName { display: block; font-size: 20px; font-weight: 700; line-height: 1.15; color: #67e8f9; }
+  .tabCard.amber .tabName { color: #fcd34d; }
+  .tabCard .tabCount { display: block; font-size: 13px; font-weight: 600; color: #8b93b8; }
+  .tabCard .tabBest { display: block; font-size: 11px; color: rgba(252,211,77,0.9); }
+  .tabCard .tabPill {
+    margin-top: 4px; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+    border: 1px solid #232a52; color: #8b93b8;
+  }
+  .tabCard.selected { border-color: #a5f3fc; background: #22d3ee; color: #04222b; box-shadow: 0 0 34px rgba(34,211,238,0.65); }
+  .tabCard.amber.selected { border-color: #fde68a; background: #fbbf24; color: #2b1d02; box-shadow: 0 0 34px rgba(251,191,36,0.65); }
+  .tabCard.selected .tabName { color: inherit; }
+  .tabCard.selected .tabCount { color: rgba(4,34,43,0.8); }
+  .tabCard.amber.selected .tabCount { color: rgba(43,29,2,0.8); }
+  .tabCard.selected .tabBest { color: rgba(4,34,43,0.7); }
+  .tabCard.amber.selected .tabBest { color: rgba(43,29,2,0.7); }
+  .tabCard.selected .tabPill { background: #04222b; color: #67e8f9; border-color: transparent; }
+  .tabCard.amber.selected .tabPill { background: #2b1d02; color: #fcd34d; }
+  #examHead { margin: 10px 0 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #fcd34d; }
+  #examTabs { margin-top: 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .examCard { border-radius: 16px; padding: 8px 6px; }
+  .examCard .tabName { font-size: 13px; color: #fcd34d; }
+  .examCard .tabCount { font-size: 12px; }
+  .examCard .tabBest { font-size: 10px; }
+  #launchBtn {
+    margin-top: 12px; width: 100%; border-radius: 16px; background: #fbbf24; padding: 12px 8px;
+    font-size: 14px; font-weight: 700; line-height: 1.25; color: #2b1d02;
+    box-shadow: 0 0 30px rgba(251,191,36,0.55);
+  }
+  #howTo {
+    margin: 12px 0 0; padding: 0; list-style: none;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+    font-size: 12px; line-height: 1.35; color: #c3c9ea;
+  }
+  #howTo .ct { color: #67e8f9; } #howTo .cf { color: #f472b6; }
+  #controlsHint { margin: 6px 0 0; text-align: center; font-size: 11px; color: #8b93b8; }
+  #downloadBtn {
+    margin: 10px auto 0; display: block; border-radius: 12px; padding: 8px 16px;
+    border: 1px solid #232a52; background: rgba(13,18,48,0.9); color: #67e8f9; font-size: 13px; font-weight: 600;
+  }
+
+  /* ---------- Pause ---------- */
+  #pauseScreen {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(5,8,22,0.7); padding: 16px;
+  }
+  #pauseBox { width: 100%; max-width: 20rem; border-radius: 24px; border: 1px solid #232a52; background: rgba(13,18,48,0.95); padding: 24px; text-align: center; }
+  #pauseBox .pauseTitle { margin: 0; font-size: 24px; font-weight: 700; }
+  #resumeBtn { margin-top: 20px; width: 100%; border-radius: 16px; background: #22d3ee; padding: 14px 24px; font-weight: 700; color: #04222b; }
+  #quitBtn { margin-top: 12px; width: 100%; border-radius: 16px; border: 1px solid #232a52; padding: 14px 24px; color: #8b93b8; }
+
+  /* ---------- Feedback ---------- */
+  #feedbackScreen {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(5,8,22,0.55); padding: 8px 8px max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  #feedbackBox {
+    display: flex; max-height: calc(100dvh - 1rem); width: 100%; max-width: 48rem; flex-direction: column;
+    overflow: hidden; border-radius: 24px; border: 2px solid rgba(74,222,128,0.8);
+    background: rgba(13,18,48,0.97); padding: 16px; box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+  }
+  #feedbackBox.bad { border-color: rgba(239,68,68,0.8); }
+  #feedbackBanner { flex-shrink: 0; border-radius: 16px; padding: 10px 12px; text-align: center; background: rgba(34,197,94,0.2); box-shadow: 0 0 28px rgba(74,222,128,0.45); }
+  #feedbackBox.bad #feedbackBanner { background: rgba(239,68,68,0.2); box-shadow: 0 0 28px rgba(248,113,113,0.45); }
+  #feedbackTitle { margin: 0; font-size: clamp(1.5rem, 7vw, 2.5rem); font-weight: 700; line-height: 1.15; letter-spacing: 0.04em; color: #4ade80; }
+  #feedbackBox.bad #feedbackTitle { color: #f87171; }
+  #feedbackDetail { margin: 4px 0 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: #fff; }
+  #feedbackDetail .pts { white-space: nowrap; color: #fcd34d; }
+  #feedbackDetail .lifeLost { white-space: nowrap; color: #fca5a5; }
+  #feedbackJust {
+    margin: 12px 0 0; min-height: 0; overflow-y: auto;
+    font-size: clamp(0.875rem, 0.5vw + 0.75rem, 1.0625rem); line-height: 1.5; color: #dfe4ff;
+  }
+  #nextBtn {
+    margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 16px; background: #fbbf24;
+    padding: 12px 24px; font-size: 16px; font-weight: 700; color: #2b1d02;
+    box-shadow: 0 0 24px rgba(251,191,36,0.45);
+  }
+
+  /* ---------- Game over ---------- */
+  #overScreen { position: absolute; inset: 0; overflow-y: auto; background: rgba(5,8,22,0.72); padding: 12px; }
+  #overBox { margin: 0 auto; width: 100%; max-width: 42rem; border-radius: 24px; border: 1px solid #232a52; background: rgba(13,18,48,0.97); padding: 20px; }
+  #overTitle { margin: 0; text-align: center; font-size: 30px; font-weight: 700; }
+  #overMeta { margin: 4px 0 0; text-align: center; font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: #67e8f9; }
+  #overMsg { margin: 8px 0 0; text-align: center; color: #8b93b8; }
+  #overStats { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
+  .statBox { border-radius: 16px; background: #141b42; padding: 12px; }
+  .statBox .statVal { margin: 0; font-size: 24px; font-weight: 700; }
+  .statBox .statLab { margin: 0; font-size: 12px; color: #8b93b8; }
+  #newBest { margin: 12px 0 0; text-align: center; color: #fcd34d; }
+  #overBtns { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+  #playAgainBtn { flex: 1; border-radius: 16px; background: #22d3ee; padding: 16px 24px; font-weight: 700; color: #04222b; box-shadow: 0 0 24px rgba(34,211,238,0.5); }
+  #replayMissedBtn { flex: 1; border-radius: 16px; background: #ec4899; padding: 16px 24px; font-weight: 700; color: #fff; box-shadow: 0 0 24px rgba(244,114,182,0.45); }
+  #choosePartBtn { margin-top: 12px; width: 100%; border-radius: 16px; border: 1px solid #232a52; padding: 12px 24px; color: #8b93b8; }
+  #reviewHead { margin: 24px 0 0; font-size: 16px; font-weight: 700; color: #f9a8d4; }
+  #reviewList { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+  #reviewList li { border-radius: 16px; background: #10163a; padding: 16px; }
+  #reviewList .revStmt { margin: 0; font-weight: 500; line-height: 1.35; }
+  .revBadge { margin-right: 8px; border-radius: 4px; padding: 2px 6px; font-size: 12px; font-weight: 700; }
+  .revBadge.true { background: rgba(34,211,238,0.2); color: #67e8f9; }
+  .revBadge.false { background: rgba(236,72,153,0.2); color: #f9a8d4; }
+  #reviewList .revJust { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: #c3c9ea; }
+  #flawless { margin: 24px 0 0; text-align: center; color: #67e8f9; }
+
+  @media (min-width: 640px) {
+    #hud { padding: 0 20px; }
+    #hudRow { gap: 12px; padding: 6px 0; }
+    .hudLabel { font-size: 16px; }
+    #scoreVal { font-size: 20px; }
+    #lives svg { width: 18px; height: 18px; }
+    .hudStat { font-size: 16px; }
+    #timerText { width: 48px; font-size: 18px; }
+    .iconBtn { width: auto; padding: 4px 10px; font-size: 14px; }
+    #questionWrap { padding: 0 20px; }
+    #questionBox { border-radius: 16px; padding: 8px 24px; }
+    #questionMeta { font-size: 12px; }
+    #statement { line-height: 1.375; }
+    #touchControls { padding: 0 20px; }
+    .moveBtn { width: 48px; height: 48px; }
+    #fireBtn { height: 48px; padding: 0 28px; }
+    #startInner { padding: 20px 24px; }
+    #muteBtnStart { right: 24px; }
+    #gameSub { font-size: 14px; }
+    #gameTag { margin-top: 8px; font-size: 16px; }
+    .chooseHead { margin-top: 24px; font-size: 24px; }
+    #partTabs { margin-top: 12px; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .tabCard { gap: 4px; padding: 24px 12px; }
+    .tabCard .tabName { font-size: 30px; }
+    .tabCard .tabCount { margin-top: 4px; font-size: 14px; }
+    .tabCard .tabBest { margin-top: 6px; font-size: 12px; }
+    .tabCard .tabPill { margin-top: 12px; padding: 6px 12px; font-size: 12px; }
+    #examHead { margin-top: 16px; font-size: 14px; }
+    #examTabs { margin-top: 8px; gap: 12px; }
+    .examCard { padding: 16px 12px; }
+    .examCard .tabName { font-size: 18px; }
+    .examCard .tabCount { font-size: 14px; }
+    .examCard .tabBest { font-size: 12px; }
+    #launchBtn { margin-top: 20px; padding: 16px 8px; font-size: 20px; }
+    #howTo { margin-top: 20px; gap: 6px 12px; font-size: 14px; }
+    #controlsHint { margin-top: 8px; font-size: 14px; }
+    #feedbackScreen { padding: 20px; }
+    #feedbackBox { max-height: calc(100dvh - 2.5rem); padding: 24px; }
+    #feedbackBanner { padding: 12px 16px; }
+    #feedbackDetail { font-size: 16px; }
+    #nextBtn { margin-top: 16px; padding: 14px 24px; font-size: 18px; }
+    #overScreen { padding: 20px; }
+    #overBox { padding: 28px; }
+    #overStats { grid-template-columns: repeat(4, 1fr); }
+    #overBtns { flex-direction: row; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud" class="hidden">
+    <div id="hudRow">
+      <div class="arcade"><span class="hudLabel">SCORE </span><span id="scoreVal">0</span></div>
+      <span id="lives" aria-label="4 lives remaining"></span>
+      <span class="arcade hudStat" id="streakStat" aria-label="Streak 0"><span style="color:#fb923c">▲</span> <span id="streakVal">0</span></span>
+      <span class="arcade hudStat" id="levelStat" aria-label="Level 1"><span class="hudLabel">LV </span><span id="levelVal">1</span></span>
+      <span class="arcade hudStat" id="countStat">1/80</span>
+      <span id="timerText" class="arcade" aria-label="Seconds left to answer"></span>
+      <button type="button" id="pauseBtn" class="iconBtn" aria-label="Pause game">❚❚</button>
+      <button type="button" id="muteBtn" class="iconBtn" aria-label="Mute sound">🔊</button>
+    </div>
+    <div id="timerTrackWrap">
+      <div id="timerTrack" role="progressbar" aria-label="Time remaining for this question"><div id="timerBar"></div></div>
+    </div>
+  </header>
+
+  <div id="questionWrap" class="hidden">
+    <div id="questionBox">
+      <p id="questionMeta" class="arcade"></p>
+      <p id="statement" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div id="playfield">
+    <canvas id="gameCanvas" aria-label="Space shooter playfield. Move with arrow keys or drag, shoot with spacebar, the fire button, or tap a TRUE or FALSE target."></canvas>
+
+    <div id="touchControls" class="hidden">
+      <div id="moveBtns">
+        <button type="button" id="leftBtn" class="moveBtn arcade" aria-label="Move ship left">◀</button>
+        <button type="button" id="rightBtn" class="moveBtn arcade" aria-label="Move ship right">▶</button>
+      </div>
+      <button type="button" id="fireBtn" class="arcade" aria-label="Fire">FIRE</button>
+    </div>
+
+    <div id="startScreen">
+      <div id="startInner">
+        <button type="button" id="muteBtnStart" aria-label="Mute sound">🔊</button>
+        <p id="gameTitle" class="arcade"><span class="t">TRUE</span><span class="o"> or </span><span class="f">FALSE</span></p>
+        <p id="gameSub" class="arcade">SPACE SHOOTER</p>
+        <p id="gameTag">International Organizations — shoot the right answer.</p>
+
+        <h1 class="chooseHead arcade">👇 CHOOSE YOUR PART</h1>
+        <div id="partTabs" role="tablist" aria-label="Choose a part"></div>
+
+        <div id="examSection" class="hidden">
+          <p id="examHead" class="arcade">👇 CHOOSE YOUR EXAM</p>
+          <div id="examTabs" role="tablist" aria-label="Choose an exam"></div>
+        </div>
+
+        <button type="button" id="launchBtn" class="arcade"></button>
+
+        <ul id="howTo">
+          <li>🚀 Shoot the <b class="ct">TRUE</b> or <b class="cf">FALSE</b> saucer.</li>
+          <li>⏱️ <b>30 seconds</b> per question.</li>
+          <li>💔 Wrong shot or timeout: lose 1 of <b>4 lives</b>.</li>
+          <li>🔢 Questions in order, with the justification after each shot.</li>
+        </ul>
+        <p id="controlsHint">⌨️ Arrow keys / WASD + Space to fire · Touch: drag to fly, tap a saucer to shoot it</p>
+        <button type="button" id="downloadBtn">⬇ Download this game as an HTML file</button>
+      </div>
+    </div>
+
+    <div id="pauseScreen" class="hidden">
+      <div id="pauseBox">
+        <p class="pauseTitle arcade">PAUSED</p>
+        <button type="button" id="resumeBtn" class="arcade">▶ RESUME</button>
+        <button type="button" id="quitBtn" class="arcade">QUIT — CHOOSE ANOTHER PART</button>
+      </div>
+    </div>
+
+    <div id="overScreen" class="hidden">
+      <div id="overBox">
+        <p id="overTitle" class="arcade"></p>
+        <p id="overMeta" class="arcade"></p>
+        <p id="overMsg"></p>
+        <div id="overStats">
+          <div class="statBox"><p class="statVal arcade" id="statScore" style="color:#fcd34d">0</p><p class="statLab">SCORE</p></div>
+          <div class="statBox"><p class="statVal arcade" id="statAccuracy">0%</p><p class="statLab" id="statAccuracyLab">ACCURACY</p></div>
+          <div class="statBox"><p class="statVal arcade" id="statStreak" style="color:#fb923c">0</p><p class="statLab">BEST STREAK</p></div>
+          <div class="statBox"><p class="statVal arcade" id="statBest" style="color:#67e8f9">0</p><p class="statLab" id="statBestLab">BEST SCORE</p></div>
+        </div>
+        <p id="newBest" class="arcade hidden">★ NEW BEST SCORE ★</p>
+        <div id="overBtns">
+          <button type="button" id="playAgainBtn" class="arcade">▶ PLAY AGAIN</button>
+          <button type="button" id="replayMissedBtn" class="arcade hidden"></button>
+        </div>
+        <button type="button" id="choosePartBtn" class="arcade">⇤ CHOOSE ANOTHER PART</button>
+        <div id="reviewWrap" class="hidden">
+          <h2 id="reviewHead" class="arcade"></h2>
+          <ul id="reviewList"></ul>
+        </div>
+        <p id="flawless" class="hidden">Flawless run — nothing missed. 🎯</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="feedbackScreen" class="hidden">
+  <div id="feedbackBox" role="alertdialog" aria-label="Answer feedback">
+    <div id="feedbackBanner">
+      <p id="feedbackTitle" class="arcade"></p>
+      <p id="feedbackDetail"></p>
+    </div>
+    <p id="feedbackJust"></p>
+    <button type="button" id="nextBtn" class="arcade"></button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* All 245 questions, embedded so this single file works fully offline:
+   Part 1 (80), Part 2 (70), Part 3 (70) and Prev. Exams (25, with a
+   section per exam). Questions always play in their original order. */
+var DATA = {"part1":[{"id":1,"statement":"International Organizations do not have a separate will.","answer":false,"justification":"An essential element of an international organization is that it possesses an independent will that is separate and distinct from the will of its member states. Any legal action taken by an international organization is attributed directly to the organization itself as a legal person rather than to the individual member states composing it. The organization does not merely express the collective will of its members, but formulates and executes its own independent will and can be held legally accountable for its conduct."},{"id":2,"statement":"International Organizations enjoy separate and independent will.","answer":true,"justification":"International organizations possess a legal personality that is distinct and separate from the legal personalities of the states that created them. This independent legal status grants them a separate will, meaning that the decisions, resolutions, and actions taken by the organization—such as those by the United Nations Security Council—are attributed to the organization itself rather than being viewed merely as the collective will of the individual member states."},{"id":3,"statement":"An independent will means an IO's actions are attributed to the organization itself.","answer":true,"justification":"If an organization has an independent legal personality, any actions it takes are attributed to the organization itself rather than to its individual member states. This confirms its status as a separate legal person."},{"id":4,"statement":"The \"Independent Will\" of an IO is legally the same as the collective will of its members.","answer":false,"justification":"An essential element of an international organization is that it possesses a will that is separate and distinct from the will of its member states. It does not merely represent the collective view but acts as its own entity."},{"id":5,"statement":"Legal actions taken by an international organization are attributed to its member states.","answer":false,"justification":"Any legal action taken by an international organization is attributed to the organization itself, not its members. The organization expresses its own will rather than the collective will of the states that formed it."},{"id":6,"statement":"States, unlike international organization, have separate legal personality and are considered persons of international law.","answer":false,"justification":"The statement is incorrect because it implies that international organizations do not have a legal personality. In reality, both states and international organizations are considered \"persons\" or subjects of international law. International organizations acquire a legal personality that is separate from their members, allowing them to enter into treaties, own assets, and sue or be sued. This status was confirmed by the International Court of Justice, which recognized that organizations must have this personality to effectively discharge their functions and duties on the international plane."},{"id":7,"statement":"There is only one type of legal person recognized under international law.","answer":false,"justification":"There are two primary types of legal persons or actors on the international level. These include States (such as Egypt or France) and International Organizations (such as the United Nations or the World Bank), both of which have rights and responsibilities."},{"id":8,"statement":"States are considered the primary and original actors in the international system.","answer":true,"justification":"Historically and legally, states are the original actors on the international stage. They possess full sovereignty and supreme authority, whereas other actors like International Organizations are created by states and are considered secondary actors."},{"id":9,"statement":"International Organizations possess sovereignty in the same way that states do.","answer":false,"justification":"Unlike states, International Organizations do not possess sovereignty. Their power is delegated to them by member states, whereas states possess supreme authority and sovereignty over their territory and population."},{"id":10,"statement":"The legal personality of an international organization is identical to that of a state.","answer":false,"justification":"Providing legal personality to an IO does not equate it with a state. The nature and scope of their personalities differ because IOs lack defined territories, populations, and the historical sovereignty that states possess."},{"id":11,"statement":"International organizations have a defined territory just like states.","answer":false,"justification":"One of the key differences in legal nature is that international organizations do not have a defined territory. This distinguishes them from states, which are defined by possessing territory, a population, and a government."},{"id":12,"statement":"International Organizations possess unlimited power to act on the global stage.","answer":false,"justification":"International Organizations do not hold unlimited authority. Their powers are \"vested\" in them by their member states. This means their authority is restricted to the specific powers and mandates granted to them by the founding treaties or documents that established them."},{"id":13,"statement":"An international organization can achieve its objectives without exercising any powers.","answer":false,"justification":"To function properly and achieve the purposes set out in its charter, an international organization must exercise certain authorities and powers. These are necessary for its operation in the international community."},{"id":14,"statement":"It is possible for an international organization to function effectively without a legal personality.","answer":false,"justification":"It is considered impossible for an international organization to operate on the international level without a legal personality. Without it, they cannot take binding actions, acquire rights, or be subject to obligations independent of their members."},{"id":15,"statement":"Without legal personality, an IO would be perceived merely as a conference.","answer":true,"justification":"If an organization lacks a separate legal personality, it will not enjoy a separate will. It would essentially be perceived as a conference that simply includes a collection of states (subjects of international law) rather than a distinct entity."},{"id":16,"statement":"International conferences are permanent institutions with independent legal wills.","answer":false,"justification":"International conferences are temporary gatherings that typically dissolve once the specific issue is discussed. They lack an independent will or separate legal personality, functioning merely as a collection of the wills of the participating member states."},{"id":17,"statement":"The G7/ (G20) is an example of an organization with an independent legal personality.","answer":false,"justification":"Unlike the United Nations, the G7 (Group of Seven) or G20 (Group of Twenty) does not possess an independent legal personality. It operates more as a forum or group of states rather than a distinct legal entity with its own separate will."},{"id":18,"statement":"The \"Reparation Case\" advisory opinion denied the legal personality of the United Nations.","answer":false,"justification":"In the 1949 \"Reparation Case,\" the International Court of Justice explicitly acknowledged and recognized the international legal personality of the United Nations, settling the debate on whether such organizations possess this status."},{"id":19,"statement":"Constitutive instruments are the founding documents that outline an organization's structure and purpose.","answer":true,"justification":"Constitutive instruments, such as treaties or charters, serve as the foundational legal documents for an International Organization. For example, the UN Charter serves this purpose for the United Nations, defining its goals, powers, and organizational structure."},{"id":20,"statement":"An international organization cannot be established without a written agreement.","answer":true,"justification":"A fundamental requirement for creating an international organization is a written agreement between states. This document constitutes the organization and outlines its powers, goals, and objectives."},{"id":21,"statement":"The constitutive instrument is a ground for granting IOs separate legal personality.","answer":true,"justification":"One of the grounds for granting separate legal personality for international organizations is the constitutive instrument (the founding treaty). It acts as the constitution of the organization and can explicitly provide that the IO enjoys a personality independent of its members."},{"id":22,"statement":"An express statement of legal personality in a treaty serves no useful legal purpose.","answer":false,"justification":"An express statement is useful because it avoids doubt about the separate will of the organization, provides a strong legal basis to defend its personality, and prevents states from arguing that the organization lacks independence."},{"id":23,"statement":"Private international law governs the legal relationships and cross-border interactions between sovereign states and international organizations.","answer":false,"justification":"Private international law is strictly defined as the set of legal rules that governs cross-border transactions between private individuals or corporations containing a foreign element. In contrast, the legal rules that specifically regulate the official relationship between sovereign states and international organizations fall entirely within the domain of public international law. Consequently, public international law, rather than private international law, encompasses the legal status and operations of international organizations."},{"id":24,"statement":"International organizations are typically managed by delegates representing member states.","answer":false,"justification":"A consequence of having an independent will is that international organizations are managed by their own staff and personnel headed by the Secretary General. They are not managed by delegates from member states and are not subject to the direct policies of those states."},{"id":25,"statement":"According to the geographic classification criterion, universal international organizations restrict their legal membership to sovereign states sharing common regional borders.","answer":false,"justification":"Under the general theory of international organizations, geographic classification divides entities into universal organizations and regional organizations. Universal organizations, such as the United Nations, maintain membership that is legally open to all qualified sovereign states across the globe without regional boundaries. Organizations whose membership is geographically or geopolitically restricted to states within a defined regional territory are classified as regional organizations."},{"id":26,"statement":"All international organizations are universal in their membership.","answer":false,"justification":"Not all IOs are universal. While some, like the UN, are universal, others are regional. Regional organizations restrict membership to specific geographical areas, such as the European Union, the Arab League, or the African Union."},{"id":27,"statement":"General competence international organizations possess the legal authority to address a broad spectrum of political, economic, security, and cultural matters.","answer":true,"justification":"Unlike specialized bodies limited by functional mandates, general competence organizations have extensive institutional authority. Entities such as the United Nations and the European Union are legally empowered to deliberate across an extensive range of international issues. Their jurisdiction spans collective security, environmental protection, human rights, economic development, and international judicial coordination."},{"id":28,"statement":"Specialized international organizations are governed by the principle of specialty, which confines their institutional powers strictly to their assigned functional spheres.","answer":true,"justification":"Under the substantive classification criterion, organizations are divided into general competence entities and specialized organizations. Specialized organizations are legally constrained by the principle of specialty, which restricts their statutory authority to a specific technical or functional field. For instance, the World Health Organization cannot adjudicate interstate legal disputes, and the World Trade Organization cannot manage military conflicts."},{"id":29,"statement":"The WTO is a specialized organization which is concerned with financial matters.","answer":false,"justification":"The World Trade Organization (WTO) is not a financial institution; rather, it is the primary international body concerned with the rules of trade between nations. Its main focus is on regulating exports and imports, reducing trade barriers like tariffs, and eliminating unfair practices such as dumping. The organizations that are specifically responsible for financial matters are the International Monetary Fund (IMF) and the World Bank Group."},{"id":30,"statement":"The international legal system includes WTO as the cornerstone for liberalization of international trade between states.","answer":true,"justification":"The post-World War II international legal order was established upon three fundamental cornerstones, the third of which is the promotion of international trade. This cornerstone was designed to open global markets based on cross-border commercial competition, eventually culminating in the creation of the World Trade Organization (WTO). Through the WTO framework, the international legal system standardizes trade rules, lowers barriers, and facilitates economic trade liberalization among nations."},{"id":31,"statement":"The International Monetary Fund provides long-term loans for infrastructure projects like dams.","answer":false,"justification":"The International Monetary Fund (IMF) focuses on providing short-term financial support to countries facing economic crises to stabilize the global financial system. It is the World Bank Group that provides loans for long-term development projects like infrastructure."},{"id":32,"statement":"The World Bank and IMF were designed to provide financial support primarily to wealthy nations.","answer":false,"justification":"These organizations were designed to provide financial support, primarily through low-interest loans, to developing and least-developed countries. The goal was to fund infrastructure and improve the welfare of people in those specific regions."},{"id":33,"statement":"The IMF applies the one state-one vote rule in relation to its decisions.","answer":false,"justification":"The International Monetary Fund (IMF) operates on a \"weighted voting system,\" which is fundamentally different from the \"one state-one vote\" principle used in organizations like the UN. In the IMF, a member state's voting power is determined by the size of its economy and its financial contribution to the organization. This results in wealthier nations having a much larger influence and more votes on decisions compared to developing nations, rather than all states having equal voting weight."},{"id":34,"statement":"In a \"weighted voting system,\" every state has exactly one vote regardless of size.","answer":false,"justification":"A weighted voting system allocates votes based on factors like the size of the economy or financial contribution (e.g., IMF). The \"one state, one vote\" system (e.g., UN) is the one that establishes equality regardless of size."},{"id":35,"statement":"Intergovernmental Organizations (IGOs) are composed of independent legal and medical professionals who execute personal academic opinions rather than state policies.","answer":false,"justification":"Membership in Intergovernmental Organizations (IGOs) consists exclusively of sovereign states represented by official governmental delegates. These official delegates are legally mandated to execute the formal policies and foreign interests of their sending governments. Bodies composed of private individuals, technical specialists, or independent professionals acting free from governmental direction are Non-Governmental Organizations NGOs."},{"id":36,"statement":"The International Labour Organization (ILO) is classified as a mixed organization because its institutional structure incorporates state delegates alongside non-state worker and employer representatives.","answer":true,"justification":"Mixed organizations feature a hybrid institutional structure combining official state representatives with private non-state actors. The International Labour Organization exemplifies this classification through its tripartite operational structure. Its decision-making organs integrate official government delegates alongside independent representatives selected by commercial employers and labor unions."},{"id":37,"statement":"International Organizations might become members in other international organizations.","answer":true,"justification":"While the general principle restricts membership in international organizations to sovereign states, constituent instruments may legally provide for broader participation. Under international institutional rules, non-state entities and regional international organizations may be admitted as full members if the constitution of the receiving body permits it. A prominent practical illustration of this principle is the European Union (EU), which holds full membership within the World Trade Organization (WTO) alongside individual sovereign states."},{"id":38,"statement":"International Law recognizes multinational companies as international players which operate in different jurisdictions.","answer":true,"justification":"International law recognizes multinational corporations as active non-state actors and prominent players operating across the global international arena. These commercial entities maintain active operations, subsidiaries, and corporate branches across numerous national borders and distinct legal jurisdictions. Due to their extensive economic resources and commercial activities, they exert significant practical influence on interstate policies and international relations."},{"id":39,"statement":"Multinational corporations act solely within the borders of a single state.","answer":false,"justification":"Multinational corporations are defined as corporations that operate in a number of different states. They engage in various economic activities such as finance, construction, and manufacturing across international borders."},{"id":40,"statement":"Multinational corporations can have an impact on international relations.","answer":true,"justification":"Because they operate in many different jurisdictions (sometimes over 100 countries) and have significant economic power, multinational corporations act as actors on the international level and can affect the policies of states."},{"id":41,"statement":"Multinational corporations may threaten the sovereignty of states.","answer":true,"justification":"Multinational corporations often have vast financial resources and technological assets that can surpass the GDP of entire nations. This immense economic power can enable them to exert significant pressure on host governments, influencing domestic policies, labor laws, and even decisions regarding war or peace. Because of this influence, they can challenge the traditional authority of the state and constrain its ability to act independently, effectively posing a threat to the state's sovereignty and control over its own internal affairs."},{"id":42,"statement":"Multinational corporations are capable of influencing the decision of states to go to war.","answer":true,"justification":"Due to their economic importance, multinational corporations can negotiate directly with states and influence critical decisions. In some cases, they impact a state's decision to either engage in warfare or refrain from it."},{"id":43,"statement":"Multinational corporations are entirely exempt from domestic laws.","answer":false,"justification":"Although multinational corporations are active players on the international level, they are still subject to the domestic laws and regulations of the countries in which they operate. They are not immune to local legal systems."},{"id":44,"statement":"Some scholars perceive multinational corporations as potential threats to human rights.","answer":true,"justification":"Profit-driven multinational corporations are sometimes viewed by international law scholars as breaching basic human rights. This perception arises from accusations of exploiting labor and physical resources in developing countries."},{"id":45,"statement":"Multinational corporations have no influence on the development of international law rules.","answer":false,"justification":"Multinational corporations contribute indirectly to the development of international law. Through their practices and presence in many jurisdictions, and via their legal advisors, they influence governments to introduce new policies, laws, and regulations."},{"id":46,"statement":"International Law governs the relations between international organizations and multinational corporations.","answer":false,"justification":"While international organizations are subjects of public international law, multinational corporations are generally considered private actors. Consequently, multinational corporations are primarily subject to the domestic laws of the states in which they are incorporated and operate, rather than being governed directly by public international law. They do not possess the same international legal personality as states or international organizations, and their legal disputes are typically handled within national legal systems rather than international tribunals."},{"id":47,"statement":"Multinational corporations and NGOs are considered \"non-state actors.\"","answer":true,"justification":"The international landscape has evolved to include players other than states. Entities such as multinational corporations and Non-Governmental Organizations (NGOs) are classified as non-state actors that play roles in the international scene."},{"id":48,"statement":"NGOs are distinguished from multinational corporations because NGOs are profit-driven.","answer":false,"justification":"A key distinction is that unlike multinational corporations, Non-Governmental Organizations (NGOs) are not profit-driven entities. They operate on the international level but focus on social, political, or humanitarian goals rather than profit."},{"id":49,"statement":"NGOs operate completely outside the scope of domestic laws.","answer":false,"justification":"NGOs are subject to the domestic laws of the states in which they operate. Some regions and countries impose restrictions on NGO activities, meaning they must comply with local regulations."},{"id":50,"statement":"NGOs have acquired a full international legal personality similar to states.","answer":false,"justification":"Despite their active role internationally, NGOs have not yet acquired an international legal personality. Currently, international legal personality is limited to states and international organizations."},{"id":51,"statement":"Non-Governmental Organizations (NGOs) have acquired independent international legal personality on equal standing with sovereign states and international organizations.","answer":false,"justification":"Despite playing an active and influential role in international diplomacy, lobbying governments, and drafting treaties, Non-Governmental Organizations do not possess international legal personality. International legal personality remains strictly confined to sovereign states and intergovernmental international organizations that meet the requirements of international law. Furthermore, NGOs remain subject to the domestic laws of the territories in which they operate, unlike international organizations that operate under public international law."},{"id":52,"statement":"Individuals are generally considered to be outside the scope of international legal personality.","answer":true,"justification":"Historically, individuals remain outside the scope of international legal personality due to provisions in the ICJ Statute and the general inability of international law to recognize the individual as a formal legal person, though exceptions exist in human rights law."},{"id":53,"statement":"International Organizations enjoy international immunities.","answer":true,"justification":"To function independently and effectively without national interference, international organizations are granted privileges and immunities under international law. Unlike sovereign states that enjoy diplomatic immunities, international organizations are endowed with international immunities grounded in the principle of functional necessity. These legal protections include immunity from national jurisdiction, tax exemptions, and the inviolability of institutional premises and archives."},{"id":54,"statement":"The international immunities granted to international organizations are legally identical in rationale and scope to the diplomatic immunities enjoyed by sovereign states.","answer":false,"justification":"International organizations enjoy international immunities rather than diplomatic immunities, and each category rests upon fundamentally distinct legal foundations and objectives. Diplomatic immunities facilitate bilateral interstate relations, whereas international immunities are rooted in the principle of functional necessity to preserve institutional independence from member states. These protections compensate international organizations for lacking traditional elements of statehood—such as a defined territory, permanent population, and armed forces."},{"id":55,"statement":"Functional necessity is a reason for granting immunities to IOs.","answer":true,"justification":"Many scholars argue that international immunities are necessary for the performance of the organization's duties and competences. This \"functional necessity\" ensures they can act independently without interference."},{"id":56,"statement":"International immunities are granted to IOs to maintain their independence.","answer":true,"justification":"International organizations enjoy international immunities, which are distinct from diplomatic immunities. The purpose of these immunities is to ensure the organization maintains its independence against member states."},{"id":57,"statement":"Immunity from national jurisdiction means an IO cannot be sued in member state courts for official acts.","answer":true,"justification":"This is the core protection of international immunity. It serves as a procedural hurdle preventing local judicial interference, ensuring that an IO and its officials cannot be sued in national courts for actions performed in their official capacity."},{"id":58,"statement":"International organizations are subject to domestic taxes and customs.","answer":false,"justification":"Operational privileges granted to international organizations typically include exemption from taxes and customs duties. Their premises are also inviolable and not subject to police measures or seizure."},{"id":59,"statement":"International immunities make an IO dependent on the host state.","answer":false,"justification":"International immunities are designed to ensure the independence of the organization from the host state. If the IO were subject to the host's jurisdiction, it would not be independent."},{"id":60,"statement":"Domestic courts are always well-equipped to adjudicate the actions of international organizations.","answer":false,"justification":"Domestic courts often lack the knowledge of international law norms and principles necessary to judge IOs. They are not best equipped with the tools required to adjudicate the actions of international organizations."},{"id":61,"statement":"Immunities help maintain equality between member states.","answer":true,"justification":"If the host state could tax or judge the IO, it would be in a better position than other member states. Immunities prevent the host state from imposing taxes or duties, maintaining equality among all members."},{"id":62,"statement":"Immunities compensate IOs for lacking essential elements of statehood.","answer":true,"justification":"International immunities serve to compensate international organizations for their lack of a defined territory, population, and armed forces, attempting to create a balance between organizations and states."},{"id":63,"statement":"Immunities for IOs are only found in domestic legislation, not international agreements.","answer":false,"justification":"Immunities are found in various international instruments, including Headquarters Agreements, constitutive documents (like the UN Charter), and general agreements (like the Convention on Privileges and Immunities), in addition to domestic laws."},{"id":64,"statement":"Headquarters Agreements are agreements between the IO and the host state.","answer":true,"justification":"A Headquarters Agreement is a specific legal document signed between the international organization and the state hosting it (the host state), which typically outlines immunities and privileges."},{"id":65,"statement":"Legal personality creates the potential for international responsibility.","answer":true,"justification":"Possessing an international legal personality triggers legal liability or accountability. If an organization breaches an international obligation, it can be held accountable for that mistake under international law."},{"id":66,"statement":"The principle of accountability means an IO's actions are attributed to its member states.","answer":false,"justification":"The principle of accountability means the organization itself must answer for its conduct. Legal actions performed by the organization are attributed to the IO itself, not to its member states."},{"id":67,"statement":"The International Court of Justice has confirmed that IOs are accountable for their actions.","answer":true,"justification":"Various ICJ precedents have confirmed the independent legal personality of international organizations and have held them accountable. It is settled in international law that IOs, like states, are responsible for their actions."},{"id":68,"statement":"Responsibility arises when an IO breaches a mandatory norm of international law.","answer":true,"justification":"One of the essential elements for establishing legal responsibility is the breach of an international obligation. This occurs if the IO violates a mandatory norm, such as a treaty provision or established international custom."},{"id":69,"statement":"\"Attribution\" means the wrongful act was performed by an organ or official of the IO.","answer":true,"justification":"The element of attribution requires that the wrongful act be traced back to the IO. This means the act was performed by an organ, employee, or official acting under the organization's supervision or instruction."},{"id":70,"statement":"A wrongful act committed by an IO official in a private capacity is attributed to the organization.","answer":false,"justification":"For an act to be attributed to the IO, it must be performed in an official capacity. Acts committed by officials in their private capacity (e.g., during a personal vacation) are not attributable to the organization."},{"id":71,"statement":"An unlawful act committed by an official of an international organization while acting purely in a private capacity during personal vacation cannot be legally attributed to the international organization.","answer":true,"justification":"For an internationally wrongful act to be attributed to an international organization, the act must be committed by an organ, employee, or official acting in their official capacity. The underlying conduct must occur under the direct supervision, authority, or instructions of the international organization in the performance of institutional functions. Acts undertaken by personnel in their private capacity fall entirely outside the operational control of the organization and therefore fail to satisfy the element of attribution."},{"id":72,"statement":"Damage is not a requirement for establishing the liability of an international organization.","answer":false,"justification":"Resulting damage is an important requirement. The breach must cause harm or damage to another international entity (like a state), a group of people, or individuals to establish responsibility."},{"id":73,"statement":"A causal link requires a direct connection between the wrongful act and the damage.","answer":true,"justification":"To establish liability, there must be a \"causal link.\" This means the damage occurred as a direct consequence of the illegal action committed by the international organization; a direct connection is mandatory."},{"id":74,"statement":"Injured parties must exhaust local remedies before bringing a claim against an IO internationally.","answer":true,"justification":"Before bringing a claim on the international level, the injured party must first attempt to seek a solution through available legal systems and courts within the relevant national jurisdiction (exhaustion of local remedies)."},{"id":75,"statement":"International organizations function solely within the international legal system.","answer":false,"justification":"IOs operate in two main legal systems. While they are accountable in the international legal system, they also operate within domestic legal systems (e.g., the UN in New York) and can be held liable under local laws."},{"id":76,"statement":"International organizations are immune from all forms of liability.","answer":false,"justification":"International organizations can be held liable. Two types of liability apply to them: tortious liability (for wrongful acts/mistakes) and contractual liability (for breach of contract)."},{"id":77,"statement":"An international organization cannot be a plaintiff in a lawsuit.","answer":false,"justification":"As a consequence of holding an international legal personality, an international organization has the capacity to appear as a plaintiff, meaning it can file a lawsuit against a person or entity."},{"id":78,"statement":"UN peacekeeping forces cannot be held accountable for violations of international law.","answer":false,"justification":"If peacekeeping forces, acting under UN instructions, violate international law (e.g., attacking civilians), these actions are attributed to the organization. The UN can be held accountable as long as the elements of legal liability exist."},{"id":79,"statement":"The Srebrenica massacre case demonstrated that the UN cannot be held responsible for its operations.","answer":false,"justification":"The Srebrenica case actually opened a significant debate on holding IOs accountable. It demonstrated that IOs can be held responsible for actions or omissions in operations conducted under their authority, such as the failure of Dutch peacekeepers."},{"id":80,"statement":"Arbitration is a potential alternative venue for IOs to resolve disputes.","answer":true,"justification":"Since they cannot go to the ICJ for contentious cases, scholars suggest that international organizations may file lawsuits before international arbitral tribunals if an arbitration clause exists between the organization and the state."}],"part2":[{"id":1,"statement":"The League of Nations was the first major international organization designed to preserve peace.","answer":true,"justification":"Established by Western states and Russia, the League of Nations was the first major international organization with a clear mandate to protect and preserve international peace, serving as a new type of legal entity created by international agreement."},{"id":2,"statement":"The League of Nations was successful in preventing the outbreak of World War II.","answer":false,"justification":"The League of Nations ultimately failed in its primary mission to prevent aggression and conflict. It was unable to stop the events that led to the outbreak of World War II in 1939, leading to its collapse and the need for a new organization."},{"id":3,"statement":"The League of Nations dissolved because of institutional deficiencies that rendered it incapable of preventing the outbreak of the Second World War.","answer":true,"justification":"The League of Nations is recognized as the first modern international organization, established in the aftermath of World War I to preserve international peace. Due to fundamental institutional weaknesses, the organization proved entirely unable to stop international aggression during the late 1930s. With the outbreak of World War II in 1939, the League effectively collapsed, prompting nations to devise a stronger successor organization."},{"id":4,"statement":"The League of Nations ceased to exist primarily because it was legally conceived and established without an institutional mandate to maintain international peace and security.","answer":false,"justification":"The primary mission and explicit founding mandate of the League of Nations was specifically to protect and preserve international peace following the First World War. The organization's ultimate demise stemmed from its practical and institutional inability to prevent aggression and conflicts, which culminated in the outbreak of World War II in 1939. Its breakdown demonstrated the necessity of establishing a stronger and more effective successor organization rather than a deficiency in its original stated mission."},{"id":5,"statement":"The United Nations was formally established immediately following the conclusion of World War I to correct the institutional shortcomings of earlier security alliances.","answer":false,"justification":"The United Nations was established following the conclusion of the Second World War rather than the First World War. The international body established following the First World War was the League of Nations, which eventually ceased to exist after failing to prevent global conflict. Western powers progressed with founding the United Nations in the later stages of World War II, specifically as Germany was facing defeat."},{"id":6,"statement":"The San Francisco Conference was the final conference leading to the UN's establishment.","answer":true,"justification":"The establishment of the UN went through phases, culminating in the San Francisco Conference. This final conference attended to voting systems and concluded with the establishment of the organization."},{"id":7,"statement":"The United Nations Charter officially entered into legal force on June 26, 1945, immediately upon the conclusion of the San Francisco Conference.","answer":false,"justification":"June 26, 1945, marked only the formal signing of the United Nations Charter at the conclusion of the San Francisco Conference. The legal entry into force did not take place until several months later, on October 24, 1945. This formal entry into force was legally conditioned upon ratification by the five permanent members of the Security Council and a majority of signatory states."},{"id":8,"statement":"When the United Nations Charter officially entered into legal force on October 24, 1945, the organization commenced with fifty-one original member states.","answer":true,"justification":"Fifty nations participated in drafting the Charter during the San Francisco Conference and signed the text in June 1945. Poland, which had been unable to send a delegation, was permitted to sign on October 15, 1945, under the alternative terms of Article 3. With Poland's timely ratification, the United Nations officially began operations with fifty-one original member states."},{"id":9,"statement":"The United Nations was created to oversee the mission of maintaining international peace and security.","answer":true,"justification":"The United Nations was established as a new international legal entity with a separate and independent will to replace the failed League of Nations. Its primary mission was, and remains, the maintenance of international peace and security."},{"id":10,"statement":"The United Nations was established with the primary goal of preserving economic wealth.","answer":false,"justification":"The primary goal of the United Nations, as the successor to the League of Nations, was and is to preserve international peace and security, not primarily economic wealth."},{"id":11,"statement":"The UN Charter is considered a multilateral treaty.","answer":true,"justification":"The UN Charter, which came into being in 1945, serves as the constitution of the organization and is legally considered a multilateral treaty binding its members."},{"id":12,"statement":"From an institutional perspective, the United Nations Charter derives its binding legal authority entirely from the voluntary consent of sovereign states.","answer":true,"justification":"Viewed institutionally, the Charter operates as a multilateral international treaty governed under the principles of public international law. The legal validity and binding power of any multilateral treaty are rooted entirely in the sovereign consent expressed by contracting nations. Consequently, basic treaty rules dictate that the document creates binding legal duties primarily for the states that have formally ratified it."},{"id":13,"statement":"The legal character of the United Nations Charter is classified as a hybrid instrument that combines features of an international treaty and an institutional constitution.","answer":true,"justification":"The Charter possesses a dual nature under international legal theory, operating simultaneously through institutional and functional dimensions. Institutionally, it functions as an international multilateral convention whose binding obligations require formal state ratification. Functionally, it operates as a global constitutional framework that establishes, structures, and regulates executive decision-making bodies."},{"id":14,"statement":"Joining the United Nations results in the legal surrender and total elimination of a member nation's sovereign statehood under public international law.","answer":false,"justification":"Acquiring membership within the United Nations does not eliminate or diminish sovereign statehood. A state remains an independent, sovereign entity that voluntarily limits its external freedom to achieve collective institutional targets. Entering into treaty commitments is regarded in international law as a direct exercise and manifestation of state sovereignty rather than its surrender."},{"id":15,"statement":"States join international organizations to voluntarily restrict their freedom for specific gains.","answer":true,"justification":"By joining an international organization, states voluntarily restrict their freedom and limit their sovereignty to a controlled extent. They do this to achieve specific targets and objectives that they cannot achieve alone and to benefit from membership."},{"id":16,"statement":"The foundational purposes set forth in Article 1 of the UN Charter are narrower and more restrictive than those contained in the Covenant of the League of Nations.","answer":false,"justification":"Compared to the Covenant of the League of Nations, the four foundational purposes in Article 1 are significantly broader, clearer, and more operational. This expanded operational clarity was deliberately designed by the drafters to eliminate preliminary jurisdictional debates during active international crises. The mandate covers peace enforcement, friendly relations, socioeconomic cooperation, and global human rights promotion without distinction."},{"id":17,"statement":"The primary purpose for the establishment of the United Nations remains the maintenance of international peace and security through effective collective measures.","answer":true,"justification":"The core rationale underlying the founding of the United Nations was to prevent large-scale conflicts and world wars between major powers. Article 1, Paragraph 1 explicitly designates the maintenance of international peace and security as the organization's foremost objective. To realize this goal, the Charter binds member states to collaborate in taking effective collective measures to suppress threats and acts of aggression."},{"id":18,"statement":"Maintaining peace is possible without developing friendly relations among nations.","answer":false,"justification":"The objective of developing friendly relations is linked to maintaining peace. Maintaining peace is impossible without fostering positive ties and friendly relations between member states."},{"id":19,"statement":"The United Nations is constitutionally designed as an exclusively political and military alliance that excludes socioeconomic and humanitarian concerns from its mandate.","answer":false,"justification":"The third foundational purpose outlined in Article 1 mandates the achievement of international cooperation across non-political sectors. The UN functions as a universal forum addressing global economic, social, cultural, and humanitarian challenges alongside peacekeeping responsibilities. This multifaceted structure reflects the understanding that long-term international peace cannot be sustained without socioeconomic stability and human rights."},{"id":20,"statement":"Promoting human rights is one of the purposes of the UN.","answer":true,"justification":"The Charter of the UN explicitly lists the promotion of human rights and fundamental freedoms for all human beings without discrimination as one of its core purposes."},{"id":21,"statement":"The legal principles set forth in Article 2 of the UN Charter serve merely as optional policy guidelines that carry no binding legal duties for member states.","answer":false,"justification":"Article 2 establishes seven fundamental legal principles that govern the operations, institutional acts, and international relations of the UN and its members. These principles are not aspirational or voluntary guidelines; they establish binding rights, duties, and legal constraints under public international law. Both the organization and its member states are legally obligated to conduct their external relations in conformity with these rules."},{"id":22,"statement":"The UN Charter states that the organization is based on the principle of sovereign equality.","answer":true,"justification":"Article 2(1) of the UN Charter explicitly provides that the Organization is based on the principle of the sovereign equality of all its Members, ensuring equal legal standing among the states."},{"id":23,"statement":"Under the principle of sovereign equality, a small state has different legal rights than a large state.","answer":false,"justification":"Sovereign equality signifies that all states are considered equal regardless of economic size, military power, or population. Consequently, all member states enjoy equal rights and are subject to equal obligations."},{"id":24,"statement":"The principle of sovereign equality under Article 2(1) implies that all member states possess identical material wealth, geographic size, and military power.","answer":false,"justification":"Sovereign equality establishes legal equality rather than material or physical equality among sovereign states. States across the international system exhibit vast disparities in geographic territory, population size, natural wealth, and armed capabilities. The legal principle guarantees that despite these factual differences, every sovereign state possesses equal legal rights, status, and duties before international law."},{"id":25,"statement":"The principle of sovereign equality means all states have equal voting power in all UN organs.","answer":false,"justification":"While sovereign equality is a foundational principle, it does not apply uniformly. A notable exception exists in the Security Council, where permanent members have veto power, meaning equality does not apply strictly to substantive voting there."},{"id":26,"statement":"Within the Security Council, sovereign equality is modified on substantive matters by the veto power granted exclusively to the five permanent members.","answer":true,"justification":"While sovereign equality applies generally throughout the UN framework (such as the \"one state, one vote\" rule in the General Assembly), exceptions exist. The most prominent constitutional exception is found in the voting mechanism of the Security Council under Article 27, Paragraph 3. On substantive decisions, the requirement for the concurring votes of the permanent five members grants them unique voting authority not shared by other states."},{"id":27,"statement":"Invoking national sovereignty to disregard mandatory obligations established under the UN Charter constitutes a breach of the duty of good faith performance under Article 2(2).","answer":true,"justification":"Article 2, Paragraph 2 requires all member states to fulfill in good faith the obligations assumed by them in accordance with the Charter. Attempting to utilize sovereign equality or domestic prerogatives to evade binding obligations directly undermines the purpose of the treaty relationship. Such non-compliance constitutes an internationally wrongful act violating the core customary and conventional obligation of bona fide compliance."},{"id":28,"statement":"Article 2, Paragraph 3 of the UN Charter imposes an absolute legal obligation on member states to settle their international disputes exclusively through peaceful means.","answer":true,"justification":"Under Article 2, Paragraph 3, member states are legally bound to resolve disputes peacefully so as not to endanger international peace, security, and justice. This provision reflects an important historical transformation, replacing earlier eras where the threat or use of force was a recognized prerogative of states. Armed confrontation and violent coercion are entirely outlawed as lawful mechanisms for resolving differences between sovereign nations."},{"id":29,"statement":"The prohibition on the use of force applies only to physical violence, not threats.","answer":false,"justification":"The prohibition of force in international relations extends beyond actual physical violence. It explicitly includes the mere threat of force against the territorial integrity or political independence of any state."},{"id":30,"statement":"The United Nations Charter framework recognizes only two explicit legal exceptions to the general prohibition against the use of force.","answer":true,"justification":"The Charter strictly outlaws interstate military force, admitting only two explicit constitutional exceptions to ensure collective order. The first exception is the inherent right of individual or collective self-defense in response to an armed attack, codified in Article 51. The second exception is military enforcement action expressly authorized by the Security Council under Chapter VII to restore international peace."},{"id":31,"statement":"Member states must refrain from assisting a state against which the UN is taking enforcement action.","answer":true,"justification":"The principle of Assistance to the United Nations creates an obligation to assist the UN but conversely requires members to refrain from giving assistance to any state that is the target of UN preventive or enforcement action."},{"id":32,"statement":"Non-member states are exempt from acting in accordance with UN principles regarding peace.","answer":false,"justification":"The Organization ensures that even states which are not members act in accordance with UN principles so far as may be necessary for the maintenance of international peace and security."},{"id":33,"statement":"International Organizations have the power to examine any domestic matter in one of the member states.","answer":false,"justification":"Under the non-intervention principle codified in Article 2, Paragraph 7 of the UN Charter, international organizations are barred from intervening in domestic matters. The organization is prohibited from intruding into affairs that fall essentially within the domestic jurisdiction and sovereign authority of any member state. An international organization may only intervene in internal affairs if those events escalate to constitute a threat to international peace and security under Chapter VII."},{"id":34,"statement":"The non-intervention principle in Article 2, Paragraph 7 prevents the United Nations from adopting coercive enforcement measures against purely domestic killings.","answer":false,"justification":"Article 2, Paragraph 7 protects matters that fall essentially within domestic jurisdiction, but contains an explicit and mandatory exception. It explicitly states that the domestic jurisdiction limitation \"shall not prejudice the application of enforcement measures under Chapter VII.\" If domestic events or internal conflicts escalate to threaten international peace and security, domestic reservations are overridden by Security Council authority."},{"id":35,"statement":"The United Nations Charter outlines two distinct legal paths for acquiring membership: original membership under Article 3 and admission under Article 4.","answer":true,"justification":"The UN Charter establishes two paths for acquiring formal membership within the global organization. Article 3 governs original members who took part in the founding conferences and ratified the Charter upon its creation. Article 4 governs the admission of new states that apply to join the organization after its formal establishment."},{"id":36,"statement":"Under general institutional theory, an original member is defined as a state that participated in founding negotiations and ratified the constituent treaty prior to its entry into force.","answer":true,"justification":"In international institutional law, original membership is reserved for states that helped formulate the foundational treaty. These entities participate in the constitutional drafting conferences and formally execute the ratification instrument before the treaty becomes operational. Article 3 reflects this principle by recognizing states that took part in founding conferences and ratified the Charter before October 24, 1945."},{"id":37,"statement":"Original member states that signed the UN Charter in 1945 possess greater substantive voting rights in the General Assembly than states admitted decades later.","answer":false,"justification":"The constitutional distinction between original membership under Article 3 and membership by admission under Article 4 is purely chronological and procedural. The Charter establishes no hierarchy of institutional rights, legal immunities, or statutory obligations between different categories of members. An original signatory such as Egypt possesses the exact same substantive legal rights and equal vote as a state admitted much later, such as Monaco."},{"id":38,"statement":"There is a legal difference in obligations between original members and members by accession.","answer":false,"justification":"Legally, there is no difference in obligations and rights between states with original membership and those that join later. Both are subject to the same rules once they are members."},{"id":39,"statement":"Under the United Nations Charter, an original member and a member admitted under Article 4 possess identical substantive legal rights and voting status within the General Assembly.","answer":true,"justification":"The legal distinction between original membership under Article 3 and membership by admission under Article 4 is purely chronological and procedural in nature. The Charter creates no hierarchy of rights, privileges, or legal obligations between original signatories from 1945 and states that joined the organization decades later. Both categories of members enjoy absolute substantive equality, including equal sovereign status and one equal vote in the deliberations of the General Assembly."},{"id":40,"statement":"States have an automatic right to join any international organization they choose.","answer":false,"justification":"States do not have an automatic right to join. They must satisfy formal and substantive requirements set out in the organization's charter. The organization has the right to lay out rules and conditions for joining."},{"id":41,"statement":"The universality of the United Nations implies that any newly independent entity automatically becomes a UN member state without undergoing legal evaluation.","answer":false,"justification":"Universality signifies that the UN Charter establishes no regional, economic, or political-system restrictions barring entry to qualifying nations. It does not mean that every existing entity automatically acquires member status upon declaring independence. Candidate states must satisfy specific substantive criteria and complete formal admission procedures before membership is conferred."},{"id":42,"statement":"International organizations have discretionary power regarding the admission of new members.","answer":true,"justification":"Admission is not a right for states but a discretionary power of the organization. The organization governs its own membership rules and decides whether to admit new states based on its specific regulations."},{"id":43,"statement":"Non-state actors are typically allowed to be full members of international organizations.","answer":false,"justification":"The general principle is that membership in international organizations is limited to states. Non-state actors may be represented as observers, but they can only be full members if the organization's constitution explicitly permits it."},{"id":44,"statement":"Private companies can become member states of an international organization.","answer":false,"justification":"A substantive requirement for joining an international organization is that the applicant must be a member state. A company cannot join because it does not satisfy the requirement of statehood."},{"id":45,"statement":"Regional political blocs, such as the European Union, are eligible to acquire full member state status within the United Nations under Article 4.","answer":false,"justification":"The first substantive criterion of Article 4, Paragraph 1 mandates that an applicant must be a sovereign state. Full membership is strictly reserved for individual states possessing sovereign statehood and international legal personality. Consequently, private individuals, commercial corporations, non-governmental organizations, and regional political bodies cannot become full UN members."},{"id":46,"statement":"De facto insurgent or terrorist groups that temporarily exercise physical control over territory and populations qualify as states under international law.","answer":false,"justification":"Temporary territorial control achieved through military violence does not satisfy the legal requirements of statehood. Although insurgent movements or terrorist organizations may exert physical dominance over territory and populations, they lack legal legitimacy and international recognition. Without recognized legal authority and capacity for lawful foreign relations, such entities fail to meet the statehood standard."},{"id":47,"statement":"Being a \"peace-loving state\" is a substantive requirement for joining the UN.","answer":true,"justification":"Substantive requirements for membership often include specific criteria. For the UN, the applicant state must be a \"peace-loving state\" that recognizes the prohibition of the use of force."},{"id":48,"statement":"Under general treaty law, candidate states may attach unilateral reservations to the UN Charter to modify the legal effect of specific obligations.","answer":false,"justification":"While general treaty law permits reservations that do not conflict with the treaty's object and purpose, the UN Charter operates as an exception. The Charter strictly prohibits selective acceptance or unilateral reservations by candidate states. Under Article 4(1), an applicant must accept the obligations of the Charter in their entirety; partial or conditional membership is not permitted."},{"id":49,"statement":"The modern interpretation of being \"able\" to carry out Charter obligations requires a candidate state to possess massive military forces to conduct overseas combat operations.","answer":false,"justification":"The capacity requirement evaluates the physical, administrative, and financial capacity of an applicant to perform its Charter obligations. Modern legal consensus clarifies that small nations and microstates satisfy this criterion if they can execute Charter duties within their own borders. Applicants are not legally required to possess massive standing armies or participate directly in overseas expeditionary combat operations."},{"id":50,"statement":"Under the four-step procedural sequence in Article 4(2), a favorable Security Council recommendation is a legally indispensable prerequisite for admission.","answer":true,"justification":"Article 4, Paragraph 2 establishes a mandatory sequential procedure requiring action by both the Security Council and the General Assembly. Although termed a \"recommendation,\" an affirmative Security Council decision constitutes a mandatory legal prerequisite under the Charter. If a permanent member casts a veto against an application in the Council, the dossier cannot advance to the General Assembly, blocking admission."},{"id":51,"statement":"A draft recommendation for admission in the Security Council requires nine affirmative votes and can be blocked by a negative vote from any permanent member.","answer":true,"justification":"Decisions on admitting new member states are substantive (non-procedural) s governed by Article 27, Paragraph 3 of the Charter. To pass, a recommendation requires at least nine affirmative votes out of fifteen, without a negative vote from any of the five permanent members. A single negative vote cast by a permanent member constitutes an executive veto that halts the admission process."},{"id":52,"statement":"Under Article 18(2) of the UN Charter, decisions of the General Assembly on the admission of new members require a simple majority of members present and voting.","answer":false,"justification":"Article 18, Paragraph 2 specifically identifies the admission of new member states as an \"important matter\". Decisions on important matters require a two-thirds majority of the members present and voting in the General Assembly. Consequently, a simple majority is legally insufficient to adopt an admission resolution."},{"id":53,"statement":"Under General Assembly voting practice, member states that choose to abstain are treated as voting against the resolution and added to the negative votes.","answer":false,"justification":"Delegations that formally abstain during a General Assembly vote are treated legally as not voting. Abstentions are excluded from both the numerator and the denominator when calculating the required majority threshold. The success of the resolution depends solely on whether affirmative votes reach two-thirds of the combined affirmative and negative votes."},{"id":54,"statement":"If a permanent Security Council member votes in favor of an admission recommendation in the Council, it cannot lawfully vote against that admission in the General Assembly.","answer":false,"justification":"The Security Council and the General Assembly operate as independent principal organs with separate decision-making procedures. A permanent member can vote to approve a recommendation in the Security Council and subsequently cast a negative vote in the General Assembly. Furthermore, the veto power exists exclusively within the Security Council; a negative vote in the General Assembly has no veto effect."},{"id":55,"statement":"Political considerations have historically influenced the admission of new members.","answer":true,"justification":"Practice often differs from theory. For example, during the Cold War, the US and Soviet Union used vetoes to block the admission of new members to the UN based on politics rather than compliance with legal requirements."},{"id":56,"statement":"Admission to the United Nations grants a state full institutional rights, but does not impose any financial obligations to contribute to the organization's budget.","answer":false,"justification":"Acquiring full UN membership confers a comprehensive package of correlated institutional rights and legal duties. In addition to participatory and voting rights, member states bear mandatory legal responsibilities under the Charter. Among these is the statutory duty under Article 19 to pay assessed financial contributions to fund the organization's expenses."},{"id":57,"statement":"Entities holding formal Observer Status within the United Nations General Assembly enjoy the right to vote on resolutions and elect members to UN organs.","answer":false,"justification":"The General Assembly may grant formal Observer Status to non-member entities, allowing them to participate in institutional proceedings. Observers may attend public meetings, deliver formal statements, submit documentation, and co-sponsor draft resolutions. However, observers do not possess the right to vote on resolutions or participate in electing members to UN organs."},{"id":58,"statement":"A state's United Nations membership status can be altered through UN-initiated sanctions or by the member state's own decision to withdraw voluntarily.","answer":true,"justification":"United Nations membership is subject to modification through actions initiated by the organization or by the member state itself. The organization may impose sanctions, including suspension of rights under Article 5, loss of voting privileges under Article 19, or expulsion under Article 6. Alternatively, a member state may alter its own status through sovereign decision via voluntary withdrawal."},{"id":59,"statement":"Suspension of membership may not be applied by international organizations because states are sovereign.","answer":false,"justification":"International organizations maintain the legal authority to suspend a state's membership if that state persistently violates international law or organizational rules. Although member states are sovereign entities, by joining an international organization they voluntarily consent to its constituent treaty and accept institutional restrictions. Under constitutional mechanisms such as Article 5 of the UN Charter, a state facing enforcement action can be subjected to the temporary suspension of its rights and privileges."},{"id":60,"statement":"Suspension involves permanently kicking a member state out of the organization.","answer":false,"justification":"Suspension is different from expulsion. Suspension means a state loses the right to attend sessions or participate in work temporarily due to violations, but they are not permanently removed (expelled) from the organization."},{"id":61,"statement":"The United Nations may suspend the membership of any member state.","answer":true,"justification":"The Charter of the United Nations contains specific provisions that authorize the suspension of a member state's rights and privileges in case of violation of its obligations under UN Charter. Although the state remains a member in name, it is temporarily prohibited from participating in meetings or voting until the suspension is formally lifted."},{"id":62,"statement":"Under Article 5 of the UN Charter, a member state whose rights and privileges have been suspended may have them restored exclusively by the General Assembly.","answer":false,"justification":"Under Article 5, suspending a member's rights requires a Security Council recommendation followed by a two-thirds General Assembly vote. However, the authority to restore those suspended rights and privileges is vested exclusively in the Security Council. The General Assembly does not participate in the decision to restore a suspended member's operational rights."},{"id":63,"statement":"Under Article 19 of the UN Charter, a member state loses its vote in the General Assembly if its financial arrears equal or exceed its assessed contributions for the preceding two full years.","answer":true,"justification":"Article 19 establishes a specific financial compliance mechanism to ensure the operational solvency of the United Nations. A member state faces the suspension of its voting rights in the General Assembly if its accumulated arrears equal or exceed its two-year dues. The calculation compares total outstanding debts against the assessed contributions payable over the preceding two full years."},{"id":64,"statement":"The loss of voting rights under Article 19 applies automatically to all principal organs, including the Security Council and the International Court of Justice.","answer":false,"justification":"The legal sanction codified in Article 19 is textually and operationally confined to the General Assembly. The Charter provision explicitly states that the member in default \"shall have no vote in the General Assembly.\" It does not strip a state of its vote or seat in other principal organs, such as the Security Council."},{"id":65,"statement":"The General Assembly has discretionary legal authority to allow a member state with financial arrears exceeding two full years of assessed dues to retain its voting rights if non-payment is due to conditions beyond its control.","answer":true,"justification":"Article 19 dictates that a member state loses its voting privileges in the General Assembly when its financial arrears equal or exceed the contributions due for the preceding two full years. However, the loss of voting rights is not automatic when the failure to pay is demonstrated to have resulted from genuine force majeure or circumstances beyond the state's control. Upon evaluating the evidence of catastrophic events or disasters, the General Assembly may adopt a discretionary resolution permitting the affected state to retain its vote."},{"id":66,"statement":"The United Nations Charter does not permit the expulsion of members.","answer":false,"justification":"Article 6 of the UN Charter specifically permits expulsion. It states that a member persistently violating principles can be expelled by the General Assembly upon the recommendation of the Security Council."},{"id":67,"statement":"Expulsion under Article 6 permanently terminates UN membership, requiring the affected state to re-apply under Article 4 if it seeks to rejoin.","answer":true,"justification":"Article 6 provides for the permanent expulsion of a member state that persistently violates the principles contained in the Charter. Unlike suspension under Article 5, which temporarily limits the exercise of rights, expulsion extinguishes membership entirely. To regain membership, an expelled state must start the formal admission process anew as an applicant under Article 4."},{"id":68,"statement":"States may withdraw from the international organization by virtue of a prior notification to the member states of the organization.","answer":false,"justification":"While a member state generally has the right to withdraw from an international organization, the procedural requirement usually dictates that the notification of withdrawal must be submitted to the international organization itself (often represented by its administrative head, such as the Secretary-General), rather than sending individual notifications to every other member state."},{"id":69,"statement":"The United Nations Charter explicitly prohibits the withdrawal of member states.","answer":false,"justification":"The UN Charter does not have any provisions regarding withdrawal. However, it is not explicitly prohibited in the Charter, which leads to debates regarding a state's right to leave."},{"id":70,"statement":"The UN has specific provision on the withdrawal whereby states should provide prior notifications.","answer":false,"justification":"Unlike the Covenant of the League of Nations, which required a two-year advance notification period, the United Nations Charter contains no express withdrawal clause. The drafters at the 1945 San Francisco Conference deliberately remained silent regarding voluntary exit to avoid encouraging member state departures. While states retain an inherent sovereign right to withdraw under extraordinary circumstances under customary law, the Charter itself lacks any specific withdrawal procedure."}],"part3":[{"id":1,"statement":"The General Assembly and the Security Council possess the constitutional authority to create internal subsidiary organs to assist in executing their mandates.","answer":true,"justification":"Under Articles 22 and 29 of the Charter, principal organs may establish secondary subsidiary bodies to assist their operational work. The General Assembly (Article 22) and the Security Council (Article 29) routinely create committees, peacekeeping missions, and tribunals. These subsidiary bodies report directly to their parent principal organ and operate under its delegated authority."},{"id":2,"statement":"Specialized agencies like WHO are considered principal organs of the UN.","answer":false,"justification":"Specialized agencies (like UNESCO and WHO) are distinct from the principal organs. They are separate, independent international organizations that maintain an institutional affiliation with the UN through agreements."},{"id":3,"statement":"Specialized agencies like the World Health Organization (WHO) and UNESCO are internal organs of the UN created directly by Security Council resolutions.","answer":false,"justification":"Specialized agencies are not internal organs or subsidiary bodies of the United Nations. They are autonomous international organizations created by independent multilateral treaties with distinct legal personalities and budgets. They link to the UN through bilateral relationship agreements under Article 63, coordinated under the oversight of ECOSOC and the General Assembly."},{"id":4,"statement":"External specialized agencies, such as the WHO and IMF, are internal subsidiary bodies created under the direct authority of the General Assembly.","answer":false,"justification":"Specialized agencies are not internal organs or subsidiary bodies of the United Nations. They are independent, treaty-based intergovernmental organizations established by separate constituent multilateral agreements. Under Articles 57 and 63, they link to the UN through negotiated relationship agreements coordinated through ECOSOC."},{"id":5,"statement":"The Economic and Social Council helps enhance cooperation in non-political sectors.","answer":true,"justification":"To achieve cooperation in solving problems, the UN uses the Economic and Social Council to oversee and enhance cooperation in vital sectors like economic, social, and humanitarian issues, proving it acts beyond just politics."},{"id":6,"statement":"The Economic and Social Council (ECOSOC) consists of all 193 United Nations member states, each serving overlapping 7-year terms.","answer":false,"justification":"Unlike the General Assembly, ECOSOC does not include the entire membership of the United Nations. Under Article 61, its membership is limited to 54 member states elected by the General Assembly. These members serve overlapping terms of 3 years rather than 7-year terms."},{"id":7,"statement":"The Trusteeship Council is currently the most active organ of the UN.","answer":false,"justification":"The Trusteeship Council provided international supervision for \"Trust Territories\"—areas where the people had not yet attained self-government or independence—preparing them for self-governance. By 1994, all Trust Territories had attained independence. Consequently, the Trusteeship Council suspended its operations and is no longer active, although it remains a principal organ on paper."},{"id":8,"statement":"The Trusteeship Council was formally dissolved and abolished from the UN Charter in 1994","answer":false,"justification":"Although its operations were formally suspended in 1994, the Trusteeship Council was never formally dissolved. Dissolving it would require a formal constitutional amendment to the UN Charter under Articles 108 and 109. Member states deliberately avoid formal amendment processes, fearing they could open debates over sensitive issues such as the P5 veto."},{"id":9,"statement":"The United States host the United Nations premises in the capital of Washington DC.","answer":false,"justification":"The headquarters of the United Nations are located in New York City, not in Washington, D.C. While the United States is the host country for the organization, the specific location is in New York, where the UN operates. Washington, D.C. serves as the headquarters for other major international entities, specifically the financial institutions such as the International Monetary Fund (IMF) and the World Bank."},{"id":10,"statement":"The Secretariat is headed by the Secretary-General, who serves as the chief administrative officer of the United Nations.","answer":true,"justification":"Under Article 97 of the Charter, the Secretariat comprises the Secretary-General and the administrative staff required by the Organization. The Secretary-General is designated as the chief administrative officer, leading operational programs and servicing UN bodies. The office combines executive management with diplomatic and political functions aimed at preventing international conflicts."},{"id":11,"statement":"The Secretary-General is appointed solely by the Security Council.","answer":false,"justification":"The Secretary-General is nominated by the Security Council, but the appointment must be approved by the General Assembly. It is a joint process involving both organs."},{"id":12,"statement":"The Secretary-General is nominated by the Security Council and formally appointed by the General Assembly by a simple majority vote.","answer":true,"justification":"Under Article 97 of the UN Charter, the appointment of the Secretary-General requires action by both political organs. The candidate must first secure a formal recommendation from the Security Council. Following that recommendation, the candidate is formally appointed by the General Assembly voting by simple majority."},{"id":13,"statement":"Under Article 97 of the UN Charter, the General Assembly may bypass the Security Council and appoint a Secretary-General without a formal Council recommendation.","answer":false,"justification":"Article 97 explicitly states that the Secretary-General shall be appointed by the General Assembly \"upon the recommendation of the Security Council.\" A formal, favorable recommendation from the Council is an indispensable legal prerequisite. The General Assembly possesses no constitutional authority to initiate appointments unilaterally without a prior Council recommendation."},{"id":14,"statement":"The Security Council’s decision to recommend a candidate for Secretary-General is a procedural matter that cannot be blocked by a permanent member's veto.","answer":false,"justification":"The Security Council’s vote to recommend a candidate for Secretary-General under Article 97 is a substantive (non-procedural) decision. Consequently, the voting rules of Article 27(3) apply, requiring at least nine affirmative votes without a negative vote from any permanent member. A negative vote cast by any P5 member constitutes an operative veto that blocks the nomination."},{"id":15,"statement":"Under Articles 100 and 101, the Secretary-General and Secretariat personnel act as international civil servants responsible solely to the United Nations.","answer":true,"justification":"Articles 100 and 101 establish the independent international status of the Secretariat staff. In the performance of their duties, the Secretary-General and staff are responsible exclusively to the United Nations. They are legally prohibited from seeking or receiving instructions from any national government or external authority."},{"id":16,"statement":"In the General Assembly, each member state is entitled to up to five representatives and casts five proportional votes on substantive resolutions.","answer":false,"justification":"Under Article 9 of the Charter, each member state may send up to five representatives to the General Assembly. However, Article 18, Paragraph 1 explicitly provides that each member state shall have only one vote. This is according to the rule \"one state, one vote\" which agrees with the principle of sovereign equality, granting all members equal voting weight."},{"id":17,"statement":"The General Assembly has the power to enforce its decisions legally.","answer":false,"justification":"The General Assembly issues resolutions, which are generally non-binding recommendations. It is described as a body without enforcement power, distinguishing it from the Security Council."},{"id":18,"statement":"Resolutions adopted by the General Assembly on international political issues are generally legally binding decisions backed by direct military enforcement authority.","answer":false,"justification":"The General Assembly functions as a deliberative, policy-making, and representative forum rather than an executive enforcement organ. Consequently, its resolutions on international political s are generally non-binding recommendations that carry political and moral weight. Directly binding decisions and coercive enforcement powers are concentrated in the Security Council under Chapter VII."},{"id":19,"statement":"Decisions on \"important matters\" in the General Assembly require a simple majority.","answer":false,"justification":"The voting system distinguishes between matters. Decisions on \"important matters\" (key issues) require a two-thirds majority of members present and voting, not a simple majority."},{"id":20,"statement":"The General Assembly convenes on a continuous, daily basis in New York to provide immediate operational responses to sudden international military crises.","answer":false,"justification":"Due to its large composition of 193 member states with up to five delegates each, the General Assembly does not function continuously. Instead, the Assembly operates through regular annual sessions commencing each September, supplemented by special or emergency sessions when required. The organ specifically structured to operate continuously and convene immediately during sudden security crises is the Security Council."},{"id":21,"statement":"The General Assembly exercises electoral oversight by electing the 10 non-permanent members of the Security Council and all 54 members of ECOSOC.","answer":true,"justification":"The General Assembly possesses broad electoral authority that shapes the composition of other major UN bodies. It elects the ten non-permanent members of the Security Council and all fifty-four members of the Economic and Social Council. Additionally, it votes concurrently with the Security Council to elect ICJ judges and appoints the Secretary-General upon Council recommendation."},{"id":22,"statement":"The General Assembly possesses the constitutional authority to request non-binding Advisory Opinions from the International Court of Justice on legal questions.","answer":true,"justification":"Under Article 96, Paragraph 1 of the Charter, the General Assembly may request an Advisory Opinion from the ICJ on any legal question. Although these advisory opinions are non-binding, they carry substantial legal and moral authority. They provide authoritative interpretations of international law from the United Nations' principal judicial organ."},{"id":23,"statement":"Under Article 24(1), conferring primary responsibility for peace and security on the Security Council deprives the General Assembly of all competence in peace matters.","answer":false,"justification":"Article 24, Paragraph 1 confers on the Security Council the \"primary\"—not exclusive— responsibility for maintaining international peace and security. Conferring primary authority on the Council does not strip other principal organs of their competencies in peace and security affairs. The General Assembly and the International Court of Justice retain significant deliberative, declaratory, and judicial roles."},{"id":24,"statement":"The United Nations Charter establishes a vertical constitutional hierarchy wherein the General Assembly possesses formal legal supremacy over the Security Council.","answer":false,"justification":"Under Article 7 of the UN Charter, the General Assembly and the Security Council are principal organs of equal constitutional standing. Neither body holds formal legal supremacy or sovereign superiority over the other. The Charter establishes a system of complementary authorities balancing deliberative representation with specialized executive functions."},{"id":25,"statement":"The Security Council consists of fifteen members, including five permanent members with veto power and ten non-permanent members elected for two-year terms.","answer":true,"justification":"Under Article 23 of the Charter, the Security Council is composed of fifteen member states. The five permanent members—the United States, the United Kingdom, France, Russia, and China—possess permanent tenure and veto power. The remaining ten non-permanent members are elected by the General Assembly to serve staggered, two-year terms."},{"id":26,"statement":"Unlike the General Assembly, the Security Council is structured as a compact executive organ designed to function continuously at UN Headquarters.","answer":true,"justification":"To respond rapidly to sudden international crises, the Security Council was designed to function on a continuous basis. Under Article 28, each member of the Security Council must maintain a permanent diplomatic representative at UN Headquarters in New York. This allows the Council to convene immediately whenever international peace and security are threatened."},{"id":27,"statement":"The General Assembly exercises democratic oversight over the Security Council by electing the ten non-permanent members for two-year terms.","answer":true,"justification":"Under Article 23, Paragraph 2, the General Assembly possesses the authority to elect the ten non-permanent members of the Security Council. These elections are conducted taking into account members' contributions to international peace and equitable geographic distribution. This electoral authority ensures rotating representation within the executive body."},{"id":28,"statement":"Critics argue that the UN structure favors Western powers.","answer":true,"justification":"A major criticism of the UN is that its institutional rules and structure, particularly the Security Council and the veto system, favor Western powers, allowing them to maintain legal advantages."},{"id":29,"statement":"Procedural decisions in the Security Council under Article 27(2) require at least nine affirmative votes, and can be blocked by a negative vote from a permanent member.","answer":false,"justification":"Under Article 27, Paragraph 2, decisions on procedural matters require the affirmative vote of at least nine of the fifteen members. However, the veto power possessed by the permanent five members does not apply to procedural decisions. A negative vote cast by a permanent member cannot block a procedural measure if nine total members vote in favor."},{"id":30,"statement":"The veto power enjoyed by the five permanent members of the United Nations Security Council applies to all matters, including procedural issues.","answer":false,"justification":"The voting procedures within the Security Council distinguish between procedural matters and substantive (non-procedural) matters. While substantive decisions require the concurring votes of the permanent members—giving them veto power—procedural matters only require an affirmative vote of any nine members. Therefore, permanent members cannot exercise a veto to block decisions that are strictly procedural in nature, such as the adoption of the agenda."},{"id":31,"statement":"Substantive decisions in the Security Council require nine affirmative votes, including the concurring votes of all five permanent members.","answer":true,"justification":"Article 27, Paragraph 3 governs voting on all non-procedural (substantive) matters before the Security Council. Such decisions require an affirmative vote of nine members, including the concurring votes of the permanent members. If any one of the P5 members casts a negative vote (\"no\"), it exercises its veto, preventing adoption of the resolution."},{"id":32,"statement":"A voluntary abstention by a permanent member of the Security Council during a vote on a substantive Chapter VII resolution constitutes a negative vote that triggers a veto.","answer":false,"justification":"Under established United Nations custom and practice, a voluntary abstention by a permanent member does not constitute a negative vote and does not prevent adoption. The exercise of a veto requires an active, formal negative vote (\"no\") cast by a permanent member against a non-procedural or substantive draft resolution. Consequently, a substantive resolution is validly adopted if it secures at least nine affirmative votes, even if one or more permanent members choose to abstain or remain absent."},{"id":33,"statement":"A permanent member’s physical absence from the Security Council chamber operates as an automatic negative vote that blocks the adoption of a substantive resolution.","answer":false,"justification":"Under established Charter practice, physical absence by a permanent member does not block the valid adoption of a resolution. Absence is treated like an abstention, reflecting non-participation rather than an active negative vote. An operative veto requires an explicit negative vote (\"no\") cast by a P5 member during the voting procedure."},{"id":34,"statement":"Consensus voting requires all member states present to agree.","answer":true,"justification":"Voting by consensus is a system where a decision is passed only if all member states present in the session agree to it. It implies a lack of objection rather than just a majority count."},{"id":35,"statement":"Under Article 32 of the UN Charter, if a non-Council UN member state is a direct party to a dispute under discussion, the Security Council may invite it to participate.","answer":false,"justification":"Article 32 establishes a mandatory rule governing non-member participation in Security Council deliberations. If a state is not a member of the Council but is a direct party to a dispute being considered, the Council must (\"shall\") invite it. This mandatory invitation ensures that a state directly affected by a dispute can present its case before the Council."},{"id":36,"statement":"Under Article 31, the Security Council maintains discretionary authority to invite a non-Council member if the Council considers that state's interests specially affected.","answer":true,"justification":"Article 31 governs situations where a member state is not a direct party to a conflict, but has interests that may be affected. Unlike the mandatory invitation under Article 32, the Council's power under Article 31 is discretionary (\"may invite\"). The Council evaluates whether the member's interests are specially affected before extending an invitation to join discussions."},{"id":37,"statement":"A non-Security Council member invited to participate under Article 31 or 32 enjoys the right to participate in debates and cast a vote on the final resolution.","answer":false,"justification":"While Articles 31 and 32 authorize non-members to participate in discussions, this participation excludes voting rights. The invited state may sit at the table, deliver statements, and present arguments regarding the matter under review. However, voting power remains restricted exclusively to the fifteen official members of the Security Council."},{"id":38,"statement":"Chapter VI of the United Nations Charter identifies negotiation as a dispute resolution mechanism that requires the active intervention of an independent third party.","answer":false,"justification":"Article 33 of Chapter VI codifies six primary peaceful dispute settlement methods, distinguishing direct bilateral tools from third-party mechanisms. Negotiation is defined as direct bilateral or multilateral diplomatic communication conducted exclusively between the disputing parties themselves. Third-party involvement is characteristic of other mechanisms, such as mediation, good offices, conciliation, arbitration, or judicial settlement."},{"id":39,"statement":"In international dispute resolution, mediation involves an acceptable third party who actively participates in negotiations and proposes non-binding settlement terms.","answer":true,"justification":"Mediation is a well-recognized third-party dispute resolution mechanism codified within the framework of Article 33 of the Charter. The mediator enters the negotiations with the mutual consent of the parties to facilitate dialogue, clarify positions, and propose compromise solutions. Unlike an arbitrator or an international judge, a mediator possesses no legal power to render a binding ruling; proposals remain advisory."},{"id":40,"statement":"Arbitration differs from judicial settlement because an arbitral tribunal issues purely non-binding recommendations, whereas international courts issue binding awards.","answer":false,"justification":"Both arbitration and judicial settlement result in legally binding decisions that the disputing parties are formally obligated to execute. The primary distinction lies in institutional structure: arbitration occurs before an ad hoc tribunal selected by the parties for that specific dispute. Judicial settlement, by contrast, is conducted before a permanent, pre-constituted court with established statutes, most notably the International Court of Justice."},{"id":41,"statement":"The United Nations Charter obligates member states to settle disputes peacefully while preserving their sovereign right to choose the specific peaceful method.","answer":true,"justification":"While Article 2, Paragraph 3 establishes a strict legal obligation to avoid armed hostilities, it does not prescribe a mandatory dispute resolution forum. Sovereign states maintain complete freedom of choice under international law to select whichever peaceful instrument they mutually prefer. A nation can lawfully insist upon direct diplomatic negotiations and refuse international arbitration or judicial adjudication without breaching the Charter."},{"id":42,"statement":"Under Article 2, Paragraph 3 and Chapter VI of the UN Charter, a member state involved in an international dispute is legally bound to submit to binding arbitration if proposed by the other disputing state.","answer":false,"justification":"While the Charter imposes a strict legal duty on member states to settle disputes exclusively by peaceful means, it does not mandate the adoption of any single specific procedure. Sovereign states maintain complete freedom of choice among the various peaceful dispute settlement mechanisms recognized under Article 33, such as direct negotiation, mediation, conciliation, or judicial settlement. A state may lawfully reject binding arbitration in favor of direct bilateral negotiations, provided that the dispute does not escalate into military threats or armed conflict."},{"id":43,"statement":"Decisions and recommendations adopted by the Security Council under Chapter VI of the UN Charter are legally binding and enforceable through coercive military sanctions.","answer":false,"justification":"Chapter VI focuses on the pacific settlement of disputes that have the potential to endanger international peace and security. Measures recommended under this chapter are non-coercive and advisory in nature, offering proposals to guide states toward peaceful resolution. Legally binding decisions enforceable through coercive sanctions or military force are authorized exclusively under Chapter VII."},{"id":44,"statement":"Under Chapter VII of the UN Charter, the Security Council possesses the legal authority to authorize coercive military action against states that breach international rules.","answer":true,"justification":"Chapter VII grants the Security Council sweeping executive enforcement authority to restore and maintain international peace and security. When an international crisis involves a threat to the peace, a breach of the peace, or an act of aggression, the Council may order coercive measures. These measures can legally progress from non-military economic sanctions to the direct deployment of international air, sea, or land armed forces."},{"id":45,"statement":"Security Council resolutions are binding on member states.","answer":true,"justification":"Unlike the General Assembly, the Security Council has the specific authority and mandate to issue binding resolutions. It can also authorize sanctions or the use of military force."},{"id":46,"statement":"A member state can lawfully exempt itself from a binding Security Council resolution by proving that it formally voted against the resolution's adoption.","answer":false,"justification":"A member state's sovereign equality entails the legal capacity to enter into binding treaty commitments that establish collective decision-making. By voluntarily joining the United Nations, a state accepts the legal framework of the Charter, including voting mechanisms that produce binding obligations. Casting a negative vote against a resolution does not provide immunity from mandatory compliance once the measure is validly adopted."},{"id":47,"statement":"Decisions adopted by the Security Council under Chapter VII are legally binding on all UN member states, who are obligated to execute them.","answer":true,"justification":"Chapter VII grants the Security Council mandatory enforcement authority to address threats to the peace, breaches of the peace, and acts of aggression. Decisions adopted under this chapter are legally binding on all member states pursuant to Article 25 of the Charter. Member states are legally required to comply with these decisions, including mandatory economic embargoes or military operations."},{"id":48,"statement":"Non-military enforcement measures authorized by the United Nations include diplomatic isolation, trade embargoes, and the deployment of collective air and land forces.","answer":false,"justification":"Non-military enforcement measures are strictly confined to actions that do not involve the application of physical armed force. These tools include comprehensive economic sanctions, financial asset freezes, trade embargoes, communications blockades, and diplomatic severance. The authorization and deployment of air, sea, or land armed forces represent military enforcement operations governed under separate provisions."},{"id":49,"statement":"Under the progressive escalation process of Chapter VII, the Security Council is legally required to authorize military force before considering economic sanctions.","answer":false,"justification":"Chapter VII establishes a progressive four-stage escalation process designed to increase pressure gradually as conflicts develop. The Council typically begins with an official determination under Article 39, followed by provisional measures under Article 40. Non-military sanctions under Article 41 must generally be assessed or attempted before resorting to military force under Article 42 as a last resort."},{"id":50,"statement":"Under Article 42 of the UN Charter, the Security Council may authorize armed military force only after determining that non-military sanctions under Article 41 would be or have proved inadequate.","answer":true,"justification":"Article 42 represents the final, most severe stage of the Chapter VII progressive escalation ladder. The provision permits the deployment of air, sea, or land forces if the Council considers non-military measures under Article 41 inadequate. Military action is structured within the Charter as a measure of last resort to restore international peace and security."},{"id":51,"statement":"International Organizations do not have supervisory powers over states.","answer":false,"justification":"International organizations possess supervisory authority to oversee and verify that member states comply with their international obligations. This supervisory function is routinely exercised through mechanisms such as requiring member states to submit regular, mandatory periodic compliance reports. Furthermore, organizations may evaluate these reports, issue directives, and in certain institutions impose fines or administrative sanctions for non-compliance."},{"id":52,"statement":"The International Court of Justice, located in Geneva, Switzerland, possesses jurisdiction to adjudicate legal disputes between multinational corporations.","answer":false,"justification":"The International Court of Justice is headquartered in The Hague, Netherlands, not in Geneva, Switzerland. Furthermore, its contentious jurisdiction is strictly limited to sovereign states; private individuals and commercial corporations have no standing before it. Its primary functions are settling legal disputes between states and providing advisory opinions to authorized UN bodies."},{"id":53,"statement":"The International Court of Justice consists of fifteen judges elected to nine-year terms, with no two judges permitted to be nationals of the same state.","answer":true,"justification":"Under the Statute of the International Court of Justice, the bench is composed of fifteen independent judges. Article 3 of the Statute explicitly provides that no two judges may be nationals of the same state at any given time. Judges are elected to serve nine-year terms and may be re-elected upon expiration of their mandates."},{"id":54,"statement":"To ensure institutional continuity, the entire fifteen-judge bench of the International Court of Justice is replaced simultaneously every nine years.","answer":false,"justification":"The Court employs a staggered election system to preserve institutional memory and judicial continuity. Instead of replacing the entire bench simultaneously, one-third of the Court—five judges—is elected every three years. This rotational mechanism prevents sudden disruptions in the Court's adjudicative work."},{"id":55,"statement":"Judges of the International Court of Justice are elected by the Security Council alone.","answer":false,"justification":"The 15 judges of the ICJ are elected by an absolute majority in both the Security Council and the General Assembly. Both bodies must vote for the candidates."},{"id":56,"statement":"The permanent five members of the Security Council possess the legal right to exercise their veto power during the election of judges to the ICJ.","answer":false,"justification":"Judges of the International Court of Justice are elected concurrently and independently by the General Assembly and the Security Council. Under Article 10 of the ICJ Statute, candidates must secure an absolute majority in both organs. Article 10, Paragraph 2 explicitly dictates that the P5 veto power does not apply to the election of ICJ judges in the Security Council."},{"id":57,"statement":"An ICJ judge can be dismissed from office by a majority vote of the General Assembly upon the recommendation of the Security Council.","answer":false,"justification":"To safeguard judicial independence from political interference, the political organs have no power to remove an ICJ judge. Under Article 18 of the ICJ Statute, a judge can be removed only by a unanimous vote of the other judges of the Court. This high procedural safeguard ensures that judicial tenure remains secure; this power has never been exercised in the Court's history."},{"id":58,"statement":"An ICJ judge is legally disqualified from sitting on a contentious case if the litigation involves their home nation as a disputing party.","answer":false,"justification":"Under the Statute of the Court, an ICJ judge is not disqualified from sitting on a case simply because their state of nationality is a party. Judges are expected to act with complete independence regardless of their national ties. However, if the President of the Court is a national of one of the disputing states, they must relinquish the presidency for that case."},{"id":59,"statement":"Under Article 34(1) of the ICJ Statute, only sovereign states have legal standing to be parties in contentious cases before the Court.","answer":true,"justification":"Contentious jurisdiction refers to the Court's authority to render binding judgments on disputes formally submitted to it. Article 34, Paragraph 1 of the ICJ Statute explicitly restricts contentious standing to states (\"Only states may be parties in cases before the Court\"). Consequently, private individuals, multinational corporations, non-governmental organizations, and international organizations lack standing."},{"id":60,"statement":"International organizations can be parties to contentious cases before the International Court of Justice.","answer":false,"justification":"International organizations are not eligible to bring claims before the ICJ in contentious cases. The Statute of the ICJ restricts lawsuits in these cases to states only."},{"id":61,"statement":"Private individuals and multinational corporations have the legal standing to bring contentious cases directly before the International Court of Justice.","answer":false,"justification":"The jurisdiction of the International Court of Justice in contentious cases is strictly limited to states. Only states have the standing to appear before the Court as parties in a dispute. While individuals and corporations may be involved in international issues, they cannot file lawsuits or be sued in this specific court; such legal actions must be espoused by their respective states or handled through different legal venues or arbitration tribunals."},{"id":62,"statement":"Under Article 34 of the ICJ Statute, the UN Secretary-General has legal standing to initiate contentious judicial proceedings against a sovereign state.","answer":false,"justification":"Article 34, Paragraph 1 of the ICJ Statute explicitly limits standing in contentious cases exclusively to sovereign states. The Secretary-General is an international civil servant and the executive head of an administrative organ, not a sovereign state. Therefore, the Secretary-General lacks procedural standing to bring contentious claims against states before the Court."},{"id":63,"statement":"Special agreements are a method for states to consent to ICJ jurisdiction.","answer":true,"justification":"One way to establish consent for jurisdiction is through a \"Special Agreement,\" where states mutually agree to refer a specific dispute to the Court for resolution."},{"id":64,"statement":"The Optional Clause under Article 36(2) of the ICJ Statute allows states to recognize the Court’s compulsory jurisdiction ipso facto without special agreement.","answer":true,"justification":"Under Article 36, Paragraph 2 (the \"Optional Clause\"), states may declare that they recognize the jurisdiction of the Court as compulsory ipso facto. This declaration operates in relation to any other state accepting the same obligation regarding legal disputes. Once deposited, submission to the Court's jurisdiction becomes mandatory for disputes covered by the declaration without needing an ad hoc agreement."},{"id":65,"statement":"When adjudicating disputes, the International Court of Justice primarily applies the domestic laws of the state where the court is headquartered rather than international conventions and customs.","answer":false,"justification":"The International Court of Justice operates under international law, not domestic law. According to its Statute, the Court applies international conventions, international custom, and the general principles of law recognized by civilized nations. While judicial decisions and teachings of qualified publicists are used as subsidiary means, the domestic law of the host country (the Netherlands) or any specific nation is not the governing legal framework for its decisions."},{"id":66,"statement":"Decisions of the ICJ are binding and final without appeal.","answer":true,"justification":"The nature of ICJ judgments is that they are binding, final, and without appeal. The parties involved must abide by the decision once it is delivered."},{"id":67,"statement":"Member states can directly request advisory opinions from the ICJ.","answer":false,"justification":"States cannot request advisory opinions. Only the Security Council, the General Assembly, or authorized UN bodies have the right to request these opinions from the Court."},{"id":68,"statement":"The UN Secretary-General has the constitutional authority under Article 96 to request an advisory opinion from the ICJ without General Assembly authorization.","answer":false,"justification":"Under Article 96, advisory requests are limited to the General Assembly, the Security Council, and specialized agencies authorized by the Assembly. The Secretary-General, acting in an individual administrative capacity, is not listed among those empowered to request advisory opinions. If the Secretary-General seeks judicial guidance, the request must be sponsored and formally adopted by an authorized organ."},{"id":69,"statement":"Advisory opinions of the ICJ are legally binding.","answer":false,"justification":"As the name implies, advisory opinions are consultative and non-binding. While they contribute to the development of international law, they do not have the binding force of contentious judgments."},{"id":70,"statement":"Advisory opinions of the ICJ have no legal or moral authority.","answer":false,"justification":"Even though they are non-binding, these opinions carry immense legal and moral authority. Because they are written by the UN highest judicial organ, they are viewed as authoritative interpretations of international law (an example is the famous ICJ Advisory Opinion on the legal consequences of the construction of the Palestine Wall)."}],"prevExams":[{"section":"Midterm Exam 2026","qnum":1,"statement":"International Organizations do not have a separate will.","answer":false,"justification":"An essential defining element of an international organization is that it possesses an independent will that is separate and distinct from the will of its member states. Any legal action taken by an international organization is attributed directly to the organization itself as a legal person rather than to the individual member states composing it. The organization does not merely express the collective will of its members, but formulates and executes its own independent will and can be held legally accountable for its conduct.","id":1},{"section":"Midterm Exam 2026","qnum":2,"statement":"The international legal system includes WTO as the cornerstone for liberalization of international trade between states.","answer":true,"justification":"The post-World War II international legal order was established upon three fundamental cornerstones, the third of which is the promotion of international trade. This cornerstone was designed to open global markets based on cross-border commercial competition, eventually culminating in the creation of the World Trade Organization (WTO). Through the WTO framework, the international legal system standardizes trade rules, lowers barriers, and facilitates economic trade liberalization among nations.","id":2},{"section":"Midterm Exam 2026","qnum":3,"statement":"Suspension of membership may not be applied by international organizations because states are sovereign.","answer":false,"justification":"International organizations maintain the legal authority to suspend a state's membership if that state persistently violates international law or organizational rules. Although member states are sovereign entities, by joining an international organization they voluntarily consent to its constituent treaty and accept institutional restrictions. Under constitutional mechanisms such as Article 5 of the UN Charter, a state facing enforcement action can be subjected to the temporary suspension of its rights and privileges.","id":3},{"section":"Midterm Exam 2026","qnum":4,"statement":"International Organizations enjoy international immunities.","answer":true,"justification":"To function independently and effectively without national interference, international organizations are granted privileges and immunities under international law. Unlike sovereign states that enjoy diplomatic immunities, international organizations are endowed with international immunities grounded in the principle of functional necessity. These legal protections include immunity from national jurisdiction, tax exemptions, and the inviolability of institutional premises and archives.","id":4},{"section":"Midterm Exam 2026","qnum":5,"statement":"International Organizations have the power to examine any domestic matter in one of the member states.","answer":false,"justification":"Under the non-intervention principle codified in Article 2, Paragraph 7 of the UN Charter, international organizations are barred from intervening in domestic matters. The organization is prohibited from intruding into affairs that fall essentially within the domestic jurisdiction and sovereign authority of any member state. An international organization may only intervene in internal affairs if those events escalate to constitute a threat to international peace and security under Chapter VII.","id":5},{"section":"Midterm Exam 2026","qnum":6,"statement":"International Organizations do not have supervisory powers over states.","answer":false,"justification":"International organizations possess supervisory authority to oversee and verify that member states comply with their international obligations. This supervisory function is routinely exercised through mechanisms such as requiring member states to submit regular, mandatory periodic compliance reports. Furthermore, organizations may evaluate these reports, issue directives, and in certain institutions impose fines or administrative sanctions for non-compliance.","id":6},{"section":"Midterm Exam 2026","qnum":7,"statement":"International Organizations might become members in other international organizations.","answer":true,"justification":"While the general principle restricts membership in international organizations to sovereign states, constituent instruments may legally provide for broader participation. Under international institutional rules, non-state entities and regional international organizations may be admitted as full members if the constitution of the receiving body permits it. A prominent practical illustration of this principle is the European Union (EU), which holds full membership within the World Trade Organization (WTO) alongside individual sovereign states","id":7},{"section":"Midterm Exam 2026","qnum":8,"statement":"International Law recognizes multinational companies as international players which operate in different jurisdictions.","answer":true,"justification":"International law recognizes multinational corporations as active non-state actors and prominent players operating across the global international arena. These commercial entities maintain active operations, subsidiaries, and corporate branches across numerous national borders and distinct legal jurisdictions. Due to their extensive economic resources and commercial activities, they exert significant practical influence on interstate policies and international relations.","id":8},{"section":"Midterm Exam 2026","qnum":9,"statement":"WTO is a specialized international organization.","answer":true,"justification":"Under the substantive classification criterion, international organizations are divided into general competence entities and specialized organizations. The World Trade Organization (WTO) is classified as a specialized international organization because its authority is governed by the principle of specialty. Its institutional mandate and legal powers are strictly confined to the functional sphere of international trade relations, without competence over military or general disputes.","id":9},{"section":"Midterm Exam 2026","qnum":10,"statement":"The UN has specific provision on the withdrawal whereby states should provide prior notifications.","answer":false,"justification":"Unlike the Covenant of the League of Nations, which required a two-year advance notification period, the United Nations Charter contains no express withdrawal clause. The drafters at the 1945 San Francisco Conference deliberately remained silent regarding voluntary exit to avoid encouraging member state departures. While states retain an inherent sovereign right to withdraw under extraordinary circumstances under customary law, the Charter itself lacks any specific withdrawal procedure.","id":10},{"section":"Final Exam 2025","qnum":1,"statement":"The United Nations may intervene in the domestic affairs of other countries.","answer":true,"justification":"o The General Rule: Under Article 2, Paragraph 7 of the UN Charter, the UN is strictly prohibited from intervening in matters that are \"essentially within the domestic jurisdiction of any state\" in order to safeguard state sovereignty. o The Exception: The Charter provides an explicit exception under Chapter VII. If purely internal events escalate into a threat to international peace and security, the domestic jurisdiction restriction stops applying, and the UN Security Council is legally empowered to take enforcement action.","id":11},{"section":"Final Exam 2025","qnum":2,"statement":"The Security Council is empowered to use force in case of any matter which threatens international peace and security.","answer":true,"justification":"Under the UN Charter, the general prohibition against the use of force admits only two explicit legal exceptions. One of these exceptions is Security Council Enforcement Authorization under Chapter VII, which makes the use of military force legally permissible when authorized by the Council to maintain, enforce, or restore international peace and security. Under Chapter VII of the UN Charter, the Security Council has the legal power to punish or use military force against any country that breaks international rules and threatens world peace.","id":12},{"section":"Final Exam 2025","qnum":3,"statement":"The International Organization is responsible for the illegal actions of its personnel if it is properly attributed to such organization.","answer":true,"justification":"Under the rules of international legal responsibility, an essential element is Attribution. An illegal or wrongful act is attributable to the international organization if it was committed by an organ, employee, or official acting in their official capacity and under the organization's supervision or instruction. When these conditions are met, the organization itself can be held accountable and liable for damages.","id":13},{"section":"Final Exam 2025","qnum":4,"statement":"Is it true that the United Nations has adopted the weighted voting system?","answer":false,"justification":"o The United Nations operates on the principle of sovereign equality using the \"one state, one vote\" system (each member state possesses one vote regardless of its size, economy, or population). o The weighted voting system (where voting power depends on economic size and financial contributions) is applied in international financial institutions such as the IMF and the World Bank Group, not the United Nations.","id":14},{"section":"Final Exam 2025","qnum":5,"statement":"Do you think the General Assembly is concerned primarily with international peace and security?","answer":false,"justification":"Under Article 24(1) of the UN Charter, the Security Council holds the primary responsibility for maintaining international peace and security. The General Assembly is the main deliberative, policymaking, and representative body of the UN, handling a broad spectrum of political, economic, social, cultural, and humanitarian issues, but it does not hold the primary responsibility for international peace and security.","id":15},{"section":"Midterm Exam 2025","qnum":1,"statement":"International Organizations enjoy separate and independent will.","answer":true,"justification":"International organizations possess a legal personality that is distinct and separate from the legal personalities of the states that created them. This independent legal status grants them a separate will, meaning that the decisions, resolutions, and actions taken by the organization—such as those by the United Nations Security Council—are attributed to the organization itself rather than being viewed merely as the collective will of the individual member states.","id":16},{"section":"Midterm Exam 2025","qnum":2,"statement":"States may withdraw from the international organization by virtue of a prior notification to the member states of the organization.","answer":false,"justification":"While a member state generally has the right to withdraw from an international organization, the procedural requirement usually dictates that the notification of withdrawal must be submitted to the international organization itself (often represented by its administrative head, such as the Secretary-General), rather than sending individual notifications to every other member state.","id":17},{"section":"Midterm Exam 2025","qnum":3,"statement":"One of the main powers of the international organization is to study and examine the domestic matters of the member states.","answer":false,"justification":"International organizations operate under the strict principle of non-intervention in the internal affairs of states. Their mandate and powers are restricted to matters of international concern, such as peacekeeping, global health, or international trade, and they are explicitly forbidden from intervening in matters that fall essentially within the domestic jurisdiction of any state. While an organization may investigate specific issues that breach international obligations, such as human rights violations, it does not possess a general power to examine or manage the private, domestic matters of its sovereign members.","id":18},{"section":"Midterm Exam 2025","qnum":4,"statement":"The WTO is a specialized organization which is concerned with financial matters.","answer":false,"justification":"The World Trade Organization (WTO) is not a financial institution; rather, it is the primary international body concerned with the rules of trade between nations. Its main focus is on regulating exports and imports, reducing trade barriers like tariffs, and eliminating unfair practices such as dumping. The organizations that are specifically responsible for financial matters are the International Monetary Fund (IMF) and the World Bank Group.","id":19},{"section":"Midterm Exam 2025","qnum":5,"statement":"States, unlike international organization, have separate legal personality and are considered persons of international law.","answer":false,"justification":"The statement is incorrect because it implies that international organizations do not have a legal personality. In reality, both states and international organizations are considered \"persons\" or subjects of international law. International organizations acquire a legal personality that is separate from their members, allowing them to enter into treaties, own assets, and sue or be sued. This status was confirmed by the International Court of Justice, which recognized that organizations must have this personality to effectively discharge their functions and duties on the international plane.","id":20},{"section":"Midterm Exam 2025","qnum":6,"statement":"Multinational corporations may threaten the sovereignty of states.","answer":true,"justification":"Multinational corporations often have vast financial resources and technological assets that can surpass the GDP of entire nations. This immense economic power can enable them to exert significant pressure on host governments, influencing domestic policies, labor laws, and even decisions regarding war or peace. Because of this influence, they can challenge the traditional authority of the state and constrain its ability to act independently, effectively posing a threat to the state's sovereignty and control over its own internal affairs.","id":21},{"section":"Midterm Exam 2025","qnum":7,"statement":"The United Nations may suspend the membership of any member state.","answer":true,"justification":"The Charter of the United Nations contains specific provisions that authorize the suspension of a member state's rights and privileges in case of violation of its obligations under UN Charter. Although the state remains a member in name, it is temporarily prohibited from participating in meetings or voting until the suspension is formally lifted.","id":22},{"section":"Midterm Exam 2025","qnum":8,"statement":"The IMF applies the one state-one vote rule in relation to its decisions.","answer":false,"justification":"The International Monetary Fund (IMF) operates on a \"weighted voting system,\" which is fundamentally different from the \"one state-one vote\" principle used in organizations like the UN. In the IMF, a member state's voting power is determined by the size of its economy and its financial contribution to the organization. This results in wealthier nations having a much larger influence and more votes on decisions compared to developing nations, rather than all states having equal voting weight.","id":23},{"section":"Midterm Exam 2025","qnum":9,"statement":"International Law governs the relations between international organizations and multinational corporations.","answer":false,"justification":"While international organizations are subjects of public international law, multinational corporations are generally considered private actors. Consequently, multinational corporations are primarily subject to the domestic laws of the states in which they are incorporated and operate, rather than being governed directly by public international law. They do not possess the same international legal personality as states or international organizations, and their legal disputes are typically handled within national legal systems rather than international tribunals.","id":24},{"section":"Midterm Exam 2025","qnum":10,"statement":"The United States host the United Nations premises in the capital of Washington DC.","answer":false,"justification":"The headquarters of the United Nations are located in New York City, not in Washington, D.C. While the United States is the host country for the organization, the specific location is in New York, where the UN operates. Washington, D.C. serves as the headquarters for other major international entities, specifically the financial institutions such as the International Monetary Fund (IMF) and the World Bank.","id":25}]};
+
+var PARTS = [
+  { id: 1, label: "Part 1", questions: DATA.part1 },
+  { id: 2, label: "Part 2", questions: DATA.part2 },
+  { id: 3, label: "Part 3", questions: DATA.part3 }
+];
+var PREV_EXAMS = [
+  { id: 4, label: "Midterm Exam 2026", questions: DATA.prevExams.filter(function (q) { return q.section === "Midterm Exam 2026"; }) },
+  { id: 5, label: "Final Exam 2025", questions: DATA.prevExams.filter(function (q) { return q.section === "Final Exam 2025"; }) },
+  { id: 6, label: "Midterm Exam 2025", questions: DATA.prevExams.filter(function (q) { return q.section === "Midterm Exam 2025"; }) }
+];
+var ALL_RUNS = PARTS.concat(PREV_EXAMS);
+var PREV_EXAMS_TOTAL = PREV_EXAMS.reduce(function (n, e) { return n + e.questions.length; }, 0);
+function runById(id) {
+  for (var i = 0; i < ALL_RUNS.length; i++) if (ALL_RUNS[i].id === id) return ALL_RUNS[i];
+  return PARTS[0];
+}
+
+var TRUE_COLOR = "#22d3ee";
+var FALSE_COLOR = "#f472b6";
+var ANSWER_TIME_SECONDS = 30;
+var STARTING_LIVES = 4;
+
+/* ---------- storage (best score + mastery on this device only) ---------- */
+function storeGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+function storeSet(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* storage blocked: game still runs */ } }
+var PROGRESS_KEY = "tfss-student-progress-v1";
+function loadProgress() {
+  try {
+    var raw = storeGet(PROGRESS_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    return (parsed && typeof parsed === "object") ? parsed : {};
+  } catch (e) { return {}; }
+}
+var progress = loadProgress();
+function progressFor(runId) {
+  if (!progress[runId]) progress[runId] = { best: 0, mastery: {} };
+  if (!progress[runId].mastery) progress[runId].mastery = {};
+  return progress[runId];
+}
+function saveProgress() { storeSet(PROGRESS_KEY, JSON.stringify(progress)); }
+function masteredCount(run) {
+  var m = progressFor(run.id).mastery, n = 0;
+  run.questions.forEach(function (q) {
+    var row = m[q.id];
+    if (row && row.c >= 2 && row.c > row.w) n++;
+  });
+  return n;
+}
+function recordAnswer(runId, questionId, correct) {
+  var p = progressFor(runId);
+  if (!p.mastery[questionId]) p.mastery[questionId] = { c: 0, w: 0 };
+  if (correct) p.mastery[questionId].c++; else p.mastery[questionId].w++;
+  saveProgress();
+}
+function finishRun(runId, score) {
+  var p = progressFor(runId);
+  var isNewBest = score > p.best;
+  if (isNewBest) p.best = score;
+  saveProgress();
+  return isNewBest;
+}
+
+/* ---------- state ---------- */
+var selectedPart = (function () {
+  var v = Number(storeGet("tfss-part"));
+  return (v >= 1 && v <= 6) ? v : 1;
+})();
+var muted = storeGet("tfss-muted") === "1";
+
+var G = {
+  phase: "start", part: selectedPart, queue: [], index: 0,
+  score: 0, lives: STARTING_LIVES, streak: 0, bestStreak: 0,
+  correctCount: 0, missed: [], timeLeft: ANSWER_TIME_SECONDS, timeTotal: ANSWER_TIME_SECONDS,
+  hitFlash: null, ship: { x: 0.5, y: 0.94 }, dragTarget: null,
+  bullets: [], particles: [], floaters: [], stars: [], keys: {},
+  firing: false, fireLock: false, lastFire: 0,
+  shake: 0, flash: 0, flashColor: "255,60,60", t: 0, w: 0, h: 0,
+  pendingOver: false, completedAll: false
+};
+var feedback = null;
+var finalStats = null;
+var isNewBest = false;
+
+function $(id) { return document.getElementById(id); }
+var els = {};
+["hud","scoreVal","lives","streakStat","streakVal","levelStat","levelVal","countStat","timerText","timerBar",
+ "pauseBtn","muteBtn","muteBtnStart","questionWrap","questionMeta","statement","playfield","gameCanvas",
+ "touchControls","leftBtn","rightBtn","fireBtn","startScreen","partTabs","examSection","examTabs","launchBtn",
+ "downloadBtn","pauseScreen","resumeBtn","quitBtn","feedbackScreen","feedbackBox","feedbackTitle",
+ "feedbackDetail","feedbackJust","nextBtn","overScreen","overTitle","overMeta","overMsg","statScore",
+ "statAccuracy","statAccuracyLab","statStreak","statBest","statBestLab","newBest","playAgainBtn",
+ "replayMissedBtn","choosePartBtn","reviewWrap","reviewHead","reviewList","flawless"
+].forEach(function (id) { els[id] = $(id); });
+
+function levelOf(index) { return Math.floor(index / 10) + 1; }
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/* ---------- audio ---------- */
+var audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    } catch (e) { /* no audio */ }
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(freqFrom, freqTo, dur, type, gainPeak, delay) {
+  if (!audioCtx || muted) return;
+  var t0 = audioCtx.currentTime + (delay || 0);
+  var osc = audioCtx.createOscillator();
+  var gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqFrom, t0);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqTo), t0 + dur);
+  gain.gain.setValueAtTime(gainPeak, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+function noiseBurst(dur, gainPeak) {
+  if (!audioCtx || muted) return;
+  var len = Math.floor(audioCtx.sampleRate * dur);
+  var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  var data = buffer.getChannelData(0);
+  for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  var src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(900, audioCtx.currentTime);
+  filter.frequency.exponentialRampToValueAtTime(90, audioCtx.currentTime + dur);
+  var gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(gainPeak, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+}
+var sfx = {
+  laser: function () { tone(880, 220, 0.14, "square", 0.05); },
+  explosion: function () { noiseBurst(0.45, 0.22); },
+  correct: function () { tone(660, 660, 0.12, "sine", 0.12); tone(990, 990, 0.18, "sine", 0.12, 0.1); },
+  wrong: function () { tone(200, 90, 0.35, "sawtooth", 0.1); },
+  levelUp: function () {
+    tone(523, 523, 0.1, "triangle", 0.12);
+    tone(659, 659, 0.1, "triangle", 0.12, 0.09);
+    tone(784, 784, 0.16, "triangle", 0.12, 0.18);
+  }
+};
+
+/* ---------- HUD / screens ---------- */
+var HEART = "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
+function syncHud() {
+  els.scoreVal.textContent = G.score;
+  var hearts = "";
+  for (var i = 0; i < STARTING_LIVES; i++) {
+    var filled = i < G.lives;
+    hearts += '<svg viewBox="0 0 24 24" aria-hidden="true" fill="' + (filled ? "#f472b6" : "none") +
+      '" stroke="' + (filled ? "#f472b6" : "#3b4470") + '" stroke-width="2"><path d="' + HEART + '"/></svg>';
+  }
+  els.lives.innerHTML = hearts;
+  els.lives.setAttribute("aria-label", G.lives + " lives remaining");
+  els.streakVal.textContent = G.streak;
+  els.streakStat.setAttribute("aria-label", "Streak " + G.streak);
+  els.levelVal.textContent = levelOf(G.index);
+  els.levelStat.setAttribute("aria-label", "Level " + levelOf(G.index));
+  var total = G.queue.length || runById(G.part).questions.length;
+  els.countStat.textContent = Math.min(G.index + 1, total) + "/" + total;
+}
+function syncMute() {
+  var icon = muted ? "🔇" : "🔊";
+  var label = muted ? "Unmute sound" : "Mute sound";
+  els.muteBtn.textContent = icon; els.muteBtn.setAttribute("aria-label", label);
+  els.muteBtnStart.textContent = icon; els.muteBtnStart.setAttribute("aria-label", label);
+}
+function setPhase(p) {
+  G.phase = p;
+  els.hud.classList.toggle("hidden", p === "start");
+  els.questionWrap.classList.toggle("hidden", p === "start");
+  els.touchControls.classList.toggle("hidden", p === "start");
+  els.startScreen.classList.toggle("hidden", p !== "start");
+  els.pauseScreen.classList.toggle("hidden", p !== "paused");
+  els.feedbackScreen.classList.toggle("hidden", !(p === "feedback" && feedback));
+  els.overScreen.classList.toggle("hidden", !(p === "over" && finalStats));
+  els.pauseBtn.classList.toggle("hidden", !(p === "playing" || p === "paused"));
+  els.pauseBtn.textContent = p === "paused" ? "▶" : "❚❚";
+  els.pauseBtn.setAttribute("aria-label", p === "paused" ? "Resume game" : "Pause game");
+  if (p === "start") renderFrontPage();
+}
+
+/* ---------- front page ---------- */
+function bestLine(run, activeWhenEmpty) {
+  var best = progressFor(run.id).best || 0;
+  var mastered = masteredCount(run);
+  if (best > 0) return "★ BEST " + best + (mastered > 0 ? " · MASTERED " + mastered + "/" + run.questions.length : "");
+  return activeWhenEmpty ? "✓ SELECTED" : "NO SCORE YET";
+}
+function renderFrontPage() {
+  var html = "";
+  PARTS.forEach(function (part) {
+    var active = part.id === selectedPart;
+    html += '<button type="button" role="tab" aria-selected="' + active + '" aria-label="' + esc(part.label) +
+      '" data-run="' + part.id + '" class="tabCard' + (active ? " selected" : "") + '">' +
+      '<span class="tabName arcade">' + esc(part.label) + "</span>" +
+      '<span class="tabCount">' + part.questions.length + " questions</span>" +
+      '<span class="tabBest arcade">' + esc(bestLine(part, false)) + "</span>" +
+      '<span class="tabPill arcade" aria-hidden="true">' + (active ? "✓ SELECTED" : "TAP TO CHOOSE") + "</span></button>";
+  });
+  var prevActive = selectedPart >= 4;
+  html += '<button type="button" role="tab" aria-selected="' + prevActive + '" aria-label="Prev. Exams" data-run="prev" class="tabCard amber' +
+    (prevActive ? " selected" : "") + '">' +
+    '<span class="tabName arcade">Prev. Exams</span>' +
+    '<span class="tabCount">' + PREV_EXAMS.length + " exams · " + PREV_EXAMS_TOTAL + " questions</span>" +
+    '<span class="tabBest arcade">CHOOSE AN EXAM ↓</span>' +
+    '<span class="tabPill arcade" aria-hidden="true">' + (prevActive ? "✓ SELECTED" : "TAP TO CHOOSE") + "</span></button>";
+  els.partTabs.innerHTML = html;
+
+  els.examSection.classList.toggle("hidden", !prevActive);
+  if (prevActive) {
+    var ehtml = "";
+    PREV_EXAMS.forEach(function (exam) {
+      var active = exam.id === selectedPart;
+      ehtml += '<button type="button" role="tab" aria-selected="' + active + '" aria-label="' + esc(exam.label) +
+        '" data-run="' + exam.id + '" class="tabCard amber examCard' + (active ? " selected" : "") + '">' +
+        '<span class="tabName arcade">' + esc(exam.label) + "</span>" +
+        '<span class="tabCount">' + exam.questions.length + " questions</span>" +
+        '<span class="tabBest arcade">' + esc(bestLine(exam, active)) + "</span></button>";
+    });
+    els.examTabs.innerHTML = ehtml;
+  }
+  var run = runById(selectedPart);
+  els.launchBtn.textContent = "▶ LAUNCH " + run.label.toUpperCase() + " — " + run.questions.length + " QUESTIONS";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-run]"), function (btn) {
+    btn.addEventListener("click", function () {
+      ensureAudio();
+      var v = btn.getAttribute("data-run");
+      if (v === "prev") selectPrevExams();
+      else selectPart(Number(v));
+    });
+  });
+}
+function selectPart(runId) {
+  if (G.phase === "playing" || G.phase === "feedback" || G.phase === "paused") return;
+  selectedPart = runId;
+  storeSet("tfss-part", String(runId));
+  if (runId >= 4) storeSet("tfss-exam", String(runId));
+  resetToStart(runId);
+}
+function selectPrevExams() {
+  if (selectedPart >= 4) return;
+  var examId = 4;
+  var v = Number(storeGet("tfss-exam"));
+  if (v >= 4 && v <= 6) examId = v;
+  selectPart(examId);
+}
+function resetToStart(runId) {
+  G.part = runId; G.queue = []; G.index = 0; G.score = 0;
+  G.lives = STARTING_LIVES; G.streak = 0; G.missed = [];
+  G.bullets = []; G.firing = false; G.hitFlash = null;
+  feedback = null; finalStats = null; isNewBest = false;
+  els.statement.textContent = "";
+  syncHud();
+  setPhase("start");
+}
+
+/* ---------- game flow ---------- */
+function beginQuestion() {
+  var q = G.queue[G.index];
+  if (!q) return;
+  G.timeTotal = ANSWER_TIME_SECONDS;
+  G.timeLeft = G.timeTotal;
+  G.hitFlash = null;
+  G.bullets = [];
+  G.firing = false;
+  var run = runById(G.part);
+  els.questionMeta.textContent = run.label.toUpperCase() + " · QUESTION " + (G.index + 1) + " OF " + G.queue.length;
+  els.statement.textContent = q.statement;
+  syncHud();
+}
+function startRun(pool, runId) {
+  ensureAudio();
+  G.part = runId;
+  selectedPart = runId;
+  storeSet("tfss-part", String(runId));
+  /* No shuffling: questions always appear in their original PDF order. */
+  G.queue = pool.slice().sort(function (a, b) { return a.id - b.id; });
+  G.index = 0; G.score = 0; G.lives = STARTING_LIVES;
+  G.streak = 0; G.bestStreak = 0; G.correctCount = 0; G.missed = [];
+  G.particles = []; G.floaters = [];
+  G.pendingOver = false; G.completedAll = false;
+  G.ship = { x: 0.5, y: 0.94 };
+  feedback = null; finalStats = null; isNewBest = false;
+  beginQuestion();
+  setPhase("playing");
+}
+function explode(x, y, color, count) {
+  for (var i = 0; i < (count || 42); i++) {
+    var angle = Math.random() * Math.PI * 2;
+    var speed = 40 + Math.random() * 260;
+    G.particles.push({
+      x: x, y: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: 0, maxLife: 0.45 + Math.random() * 0.6,
+      color: Math.random() < 0.3 ? "#fbbf24" : color,
+      size: 1.5 + Math.random() * 3
+    });
+  }
+}
+function resolveRound(chosen, hitX, hitY) {
+  if (G.phase !== "playing") return;
+  var q = G.queue[G.index];
+  if (!q) return;
+  var correct = chosen !== null && chosen === q.answer;
+  var points = 0;
+  if (correct) {
+    G.streak += 1;
+    G.bestStreak = Math.max(G.bestStreak, G.streak);
+    G.correctCount += 1;
+    var timeBonus = Math.round((G.timeLeft / G.timeTotal) * 100);
+    var streakBonus = Math.min(G.streak - 1, 10) * 10;
+    points = 100 + timeBonus + streakBonus;
+    G.score += points;
+    G.flash = 0.22; G.flashColor = "74,222,128";
+    sfx.correct();
+    if (hitX !== undefined) G.floaters.push({ x: hitX, y: hitY - 30, text: "+" + points, color: "#fbbf24", life: 0 });
+  } else {
+    G.streak = 0;
+    G.lives -= 1;
+    G.missed.push(q);
+    G.shake = 14;
+    G.flash = 0.4; G.flashColor = "255,60,60";
+    sfx.wrong();
+  }
+  if (chosen !== null && hitX !== undefined) {
+    explode(hitX, hitY, correct ? "#4ade80" : "#f87171", correct ? 52 : 34);
+    G.hitFlash = { x: hitX, y: hitY, correct: correct };
+    G.floaters.push({
+      x: hitX, y: hitY - 64,
+      text: correct ? "✓ CORRECT!" : "✗ INCORRECT",
+      color: correct ? "#4ade80" : "#f87171", life: 0
+    });
+    sfx.explosion();
+  } else {
+    G.hitFlash = null;
+  }
+  recordAnswer(G.part, q.id, correct);
+  var isLast = G.index >= G.queue.length - 1;
+  G.pendingOver = G.lives <= 0 || isLast;
+  G.completedAll = isLast && G.lives > 0;
+  G.firing = false;
+  feedback = { question: q, chosen: chosen, correct: correct, points: points, lastOne: G.pendingOver };
+  syncHud();
+  renderFeedback();
+  setPhase("feedback");
+  els.nextBtn.focus();
+}
+function renderFeedback() {
+  var f = feedback;
+  els.feedbackBox.classList.toggle("bad", !f.correct);
+  els.feedbackBox.setAttribute("aria-label", f.correct ? "Correct answer" : "Incorrect answer");
+  els.feedbackTitle.textContent = f.correct ? "✓ CORRECT!" : (f.chosen === null ? "⏰ TIME'S UP!" : "✗ INCORRECT");
+  var detail;
+  if (f.correct && f.chosen !== null) {
+    detail = "You hit " + (f.chosen ? "TRUE" : "FALSE") + " — that's the correct answer. " +
+      '<span class="pts arcade">· +' + f.points + " pts</span>";
+  } else if (f.chosen !== null) {
+    detail = "You hit " + (f.chosen ? "TRUE" : "FALSE") + " — the correct answer is " +
+      (f.question.answer ? "TRUE" : "FALSE") + ". " +
+      '<span class="lifeLost arcade">· −1 life · ' + G.lives + " left</span>";
+  } else {
+    detail = "Counted as incorrect — the correct answer is " + (f.question.answer ? "TRUE" : "FALSE") + ". " +
+      '<span class="lifeLost arcade">· −1 life · ' + G.lives + " left</span>";
+  }
+  els.feedbackDetail.innerHTML = detail;
+  els.feedbackJust.textContent = f.question.justification;
+  els.feedbackJust.scrollTop = 0;
+  els.nextBtn.textContent = f.lastOne ? "SEE RESULTS ▶" : "NEXT QUESTION ▶";
+}
+function nextAfterFeedback() {
+  if (G.phase !== "feedback") return;
+  feedback = null;
+  if (G.pendingOver) {
+    finalStats = {
+      score: G.score, correct: G.correctCount, answered: G.index + 1,
+      bestStreak: G.bestStreak, completedAll: G.completedAll
+    };
+    isNewBest = finishRun(G.part, G.score);
+    renderOver();
+    setPhase("over");
+    els.overScreen.scrollTop = 0;
+    return;
+  }
+  var prevLevel = levelOf(G.index);
+  G.index += 1;
+  beginQuestion();
+  setPhase("playing");
+  if (levelOf(G.index) > prevLevel) {
+    sfx.levelUp();
+    G.floaters.push({ x: G.w / 2, y: G.h * 0.45, text: "LEVEL " + levelOf(G.index), color: "#fbbf24", life: 0 });
+  }
+}
+function renderOver() {
+  var run = runById(G.part);
+  var accuracy = finalStats.answered > 0 ? Math.round((finalStats.correct / finalStats.answered) * 100) : 0;
+  els.overTitle.textContent = finalStats.completedAll ? "🏆 MISSION COMPLETE" : "💥 GAME OVER";
+  els.overMeta.textContent = run.label.toUpperCase() + " · " + run.questions.length + " QUESTIONS";
+  els.overMsg.textContent = finalStats.completedAll
+    ? "You cleared all " + finalStats.answered + " statements with " + G.lives + (G.lives === 1 ? " life" : " lives") + " to spare."
+    : "Your ship went down after " + finalStats.answered + " of " + G.queue.length + " statements.";
+  els.statScore.textContent = finalStats.score;
+  els.statAccuracy.textContent = accuracy + "%";
+  els.statAccuracyLab.textContent = "ACCURACY (" + finalStats.correct + "/" + finalStats.answered + ")";
+  els.statStreak.textContent = finalStats.bestStreak;
+  els.statBest.textContent = Math.max(progressFor(G.part).best || 0, finalStats.score);
+  els.statBestLab.textContent = "BEST SCORE · " + run.label.toUpperCase();
+  els.newBest.classList.toggle("hidden", !isNewBest);
+  els.replayMissedBtn.classList.toggle("hidden", G.missed.length === 0);
+  els.replayMissedBtn.textContent = "↻ REPLAY " + G.missed.length + " MISSED";
+  els.reviewWrap.classList.toggle("hidden", G.missed.length === 0);
+  els.flawless.classList.toggle("hidden", G.missed.length !== 0);
+  if (G.missed.length > 0) {
+    els.reviewHead.textContent = "REVIEW — " + G.missed.length + " MISSED";
+    els.reviewList.innerHTML = G.missed.map(function (q) {
+      return "<li><p class=\"revStmt\"><span class=\"revBadge arcade " + (q.answer ? "true" : "false") + "\">" +
+        (q.answer ? "TRUE" : "FALSE") + "</span>" + esc(q.statement) + "</p>" +
+        "<p class=\"revJust\">" + esc(q.justification) + "</p></li>";
+    }).join("");
+  }
+}
+
+/* ---------- geometry: saucers at the very top, ship at the very bottom ---------- */
+function shipMaxY() {
+  return G.h > 0 ? Math.max(0.78, Math.min(0.95, 1 - 42 / G.h)) : 0.94;
+}
+function shipMinY() { return shipMaxY() - 0.03; }
+function targetPos(value) {
+  var level = levelOf(G.index);
+  var speed = 0.55 + (level - 1) * 0.16;
+  var r = Math.max(32, Math.min(56, Math.min(G.w * 0.11, G.h * 0.09)));
+  var driftAmp = Math.min(G.w * 0.07, 26 + level * 7);
+  var baseX = G.w * (value ? 0.27 : 0.73);
+  var phaseOff = value ? 0 : Math.PI;
+  var rawX = baseX + Math.sin(G.t * speed + phaseOff) * driftAmp;
+  var rawY = r + 8 + Math.cos(G.t * speed * 1.35 + phaseOff) * 4;
+  return {
+    x: Math.max(r + 4, Math.min(G.w - r - 4, rawX)),
+    y: Math.max(r + 4, Math.min(G.h * 0.14, rawY)),
+    r: r
+  };
+}
+function fire(aimAt) {
+  if (G.phase !== "playing" || G.w === 0) return;
+  var now = performance.now();
+  if (now - G.lastFire < 190) return;
+  G.lastFire = now;
+  var sx = G.ship.x * G.w;
+  var sy = G.ship.y * G.h - 26;
+  var speed = Math.max(480, G.h * 0.85);
+  var vx = 0, vy = -speed;
+  if (aimAt) {
+    var dx = aimAt.x - sx, dy = aimAt.y - sy;
+    var len = Math.hypot(dx, dy) || 1;
+    vx = (dx / len) * speed;
+    vy = (dy / len) * speed;
+  }
+  G.bullets.push({ x: sx, y: sy, vx: vx, vy: vy });
+  sfx.laser();
+}
+
+/* ---------- canvas ---------- */
+var canvas = els.gameCanvas;
+var ctx = canvas.getContext("2d");
+function resize() {
+  var rect = els.playfield.getBoundingClientRect();
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(rect.width * dpr));
+  canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  G.w = rect.width;
+  G.h = rect.height;
+  if (G.stars.length === 0) {
+    for (var i = 0; i < 150; i++) {
+      G.stars.push({
+        x: Math.random(), y: Math.random(),
+        speed: 0.008 + Math.random() * 0.05,
+        size: 0.6 + Math.random() * 1.8,
+        alpha: 0.25 + Math.random() * 0.75
+      });
+    }
+  }
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(els.playfield);
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", resize);
+
+function drawTarget(value) {
+  var tp = targetPos(value);
+  var x = tp.x, y = tp.y, r = tp.r;
+  var color = value ? TRUE_COLOR : FALSE_COLOR;
+  var pulse = 1 + Math.sin(G.t * 3 + (value ? 0 : 1.5)) * 0.04;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(pulse, pulse);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = value ? "rgba(34,211,238,0.10)" : "rgba(244,114,182,0.10)";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 18;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.28, r * 0.82, r * 0.3, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#141b42";
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.12, r * 0.42, r * 0.34, 0, Math.PI, Math.PI * 2);
+  ctx.fillStyle = value ? "rgba(34,211,238,0.35)" : "rgba(244,114,182,0.35)";
+  ctx.fill();
+  ctx.stroke();
+  for (var i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.arc(i * r * 0.32, r * 0.34, 3, 0, Math.PI * 2);
+    ctx.fillStyle = Math.sin(G.t * 6 + i * 1.4) > 0 ? "#fbbf24" : color;
+    ctx.fill();
+  }
+  ctx.font = "700 " + Math.max(15, r * 0.42) + "px ui-monospace, Menlo, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.fillText(value ? "TRUE" : "FALSE", 0, -r * 0.52);
+  ctx.restore();
+}
+function drawShip() {
+  var x = G.ship.x * G.w;
+  var y = G.ship.y * G.h;
+  ctx.save();
+  ctx.translate(x, y);
+  var shipScale = Math.max(0.72, Math.min(1, G.h / 720));
+  ctx.scale(shipScale, shipScale);
+  var flame = 16 + Math.random() * 12;
+  ctx.beginPath();
+  ctx.moveTo(-7, 18); ctx.lineTo(0, 18 + flame); ctx.lineTo(7, 18);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(251,191,36,0.85)";
+  ctx.shadowColor = "#f59e0b";
+  ctx.shadowBlur = 16;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.moveTo(-30, 20); ctx.lineTo(-10, 2); ctx.lineTo(-10, 20); ctx.closePath();
+  ctx.moveTo(30, 20); ctx.lineTo(10, 2); ctx.lineTo(10, 20); ctx.closePath();
+  ctx.fillStyle = "#1e2a63";
+  ctx.fill();
+  ctx.strokeStyle = TRUE_COLOR;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -30); ctx.lineTo(11, 8); ctx.lineTo(9, 20); ctx.lineTo(-9, 20); ctx.lineTo(-11, 8);
+  ctx.closePath();
+  var grad = ctx.createLinearGradient(0, -30, 0, 20);
+  grad.addColorStop(0, "#dbeafe");
+  grad.addColorStop(0.5, "#7dd3fc");
+  grad.addColorStop(1, "#2563eb");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = "#bae6fd";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, -8, 4.5, 9, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#0b1030";
+  ctx.fill();
+  ctx.restore();
+}
+
+var lastFrame = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000));
+  lastFrame = now;
+  if (G.w === 0 || G.h === 0) return;
+  var playing = G.phase === "playing";
+  var paused = G.phase === "paused";
+  if (!paused) G.t += dt;
+  var level = levelOf(G.index);
+
+  if (!paused) {
+    var starBoost = playing ? 1 + (level - 1) * 0.35 : 0.5;
+    G.stars.forEach(function (s) {
+      s.y += s.speed * starBoost * dt;
+      if (s.y > 1) { s.y = 0; s.x = Math.random(); }
+    });
+    G.particles.forEach(function (p) {
+      p.life += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.985;
+      p.vy = p.vy * 0.985 + 60 * dt;
+    });
+    G.particles = G.particles.filter(function (p) { return p.life < p.maxLife; });
+    G.floaters.forEach(function (f) { f.life += dt; f.y -= 42 * dt; });
+    G.floaters = G.floaters.filter(function (f) { return f.life < 1.4; });
+    G.shake = Math.max(0, G.shake - dt * 46);
+    G.flash = Math.max(0, G.flash - dt * 1.4);
+  }
+
+  if (playing) {
+    var speed = 0.95;
+    var mx = 0, my = 0;
+    if (G.keys.left) mx -= 1;
+    if (G.keys.right) mx += 1;
+    if (G.keys.up) my -= 1;
+    if (G.keys.down) my += 1;
+    if (mx !== 0 || my !== 0) {
+      G.dragTarget = null;
+      G.ship.x += mx * speed * dt;
+      G.ship.y += my * speed * 0.75 * dt;
+    } else if (G.dragTarget) {
+      var k = Math.min(1, dt * 14);
+      G.ship.x += (G.dragTarget.x - G.ship.x) * k;
+      G.ship.y += (G.dragTarget.y - G.ship.y) * k;
+    }
+    G.ship.x = Math.max(0.06, Math.min(0.94, G.ship.x));
+    G.ship.y = Math.max(shipMinY(), Math.min(shipMaxY(), G.ship.y));
+
+    if (G.firing && !G.fireLock) fire();
+
+    var targets = [targetPos(true), targetPos(false)];
+    var values = [true, false];
+    var remaining = [];
+    var resolved = false;
+    for (var bi = 0; bi < G.bullets.length; bi++) {
+      var b = G.bullets[bi];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.y < -20 || b.x < -20 || b.x > G.w + 20) continue;
+      var hit = false;
+      if (!resolved) {
+        for (var ti = 0; ti < 2; ti++) {
+          var tp = targets[ti];
+          if (Math.hypot(b.x - tp.x, b.y - tp.y) < tp.r + 4) {
+            hit = true;
+            resolved = true;
+            resolveRound(values[ti], tp.x, tp.y);
+            break;
+          }
+        }
+      }
+      if (!hit) remaining.push(b);
+    }
+    G.bullets = resolved ? [] : remaining;
+
+    if (!resolved && G.phase === "playing") {
+      G.timeLeft -= dt;
+      if (G.timeLeft <= 0) {
+        G.timeLeft = 0;
+        resolveRound(null);
+      }
+    }
+  }
+
+  var frac = G.timeTotal > 0 ? Math.max(0, G.timeLeft / G.timeTotal) : 0;
+  els.timerBar.style.width = (frac * 100) + "%";
+  els.timerBar.style.background = frac < 0.25 ? "#f87171" : frac < 0.5 ? "#fbbf24" : "#22d3ee";
+  els.timerText.textContent =
+    (G.phase === "playing" || G.phase === "paused") ? Math.ceil(G.timeLeft) + "s" : "";
+
+  G.ship.x = Math.max(0.06, Math.min(0.94, G.ship.x));
+  G.ship.y = Math.max(shipMinY(), Math.min(shipMaxY(), G.ship.y));
+
+  ctx.save();
+  if (G.shake > 0) {
+    ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
+  }
+  var bg = ctx.createLinearGradient(0, 0, 0, G.h);
+  bg.addColorStop(0, "#070b24");
+  bg.addColorStop(0.6, "#050816");
+  bg.addColorStop(1, "#0a0f33");
+  ctx.fillStyle = bg;
+  ctx.fillRect(-20, -20, G.w + 40, G.h + 40);
+
+  G.stars.forEach(function (s) {
+    ctx.globalAlpha = s.alpha;
+    ctx.fillStyle = "#c7d2fe";
+    ctx.beginPath();
+    ctx.arc(s.x * G.w, s.y * G.h, s.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  if (G.phase !== "over" && G.phase !== "start") {
+    drawTarget(true);
+    drawTarget(false);
+    drawShip();
+  }
+
+  if (G.hitFlash && G.phase === "feedback") {
+    var hf = G.hitFlash;
+    var color = hf.correct ? "#4ade80" : "#f87171";
+    var pulse = 0.65 + Math.sin(G.t * 7) * 0.35;
+    ctx.save();
+    ctx.globalAlpha = 0.28 + pulse * 0.3;
+    ctx.beginPath();
+    ctx.arc(hf.x, hf.y, 74, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = pulse;
+    ctx.beginPath();
+    ctx.arc(hf.x, hf.y, 74, 0, Math.PI * 2);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 26;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.font = "700 44px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.fillText(hf.correct ? "✓" : "✗", hf.x, hf.y);
+    ctx.restore();
+  }
+
+  G.bullets.forEach(function (b) {
+    ctx.save();
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.shadowColor = "#f59e0b";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  G.particles.forEach(function (p) {
+    ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  G.floaters.forEach(function (f) {
+    ctx.globalAlpha = Math.max(0, 1 - f.life / 1.4);
+    ctx.font = "700 26px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = f.color;
+    ctx.shadowColor = f.color;
+    ctx.shadowBlur = 12;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.shadowBlur = 0;
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  if (G.flash > 0) {
+    ctx.fillStyle = "rgba(" + G.flashColor + "," + G.flash + ")";
+    ctx.fillRect(0, 0, G.w, G.h);
+  }
+}
+
+/* ---------- input ---------- */
+var KEY_MAP = {
+  ArrowLeft: "left", a: "left", A: "left",
+  ArrowRight: "right", d: "right", D: "right",
+  ArrowUp: "up", w: "up", W: "up",
+  ArrowDown: "down", s: "down", S: "down"
+};
+window.addEventListener("keydown", function (e) {
+  var dir = KEY_MAP[e.key];
+  if (dir) {
+    e.preventDefault();
+    G.keys[dir] = true;
+    if (G.phase === "playing") {
+      if (dir === "left") G.ship.x = Math.max(0.06, G.ship.x - 0.035);
+      if (dir === "right") G.ship.x = Math.min(0.94, G.ship.x + 0.035);
+      if (dir === "up") G.ship.y = Math.max(shipMinY(), G.ship.y - 0.03);
+      if (dir === "down") G.ship.y = Math.min(shipMaxY(), G.ship.y + 0.03);
+    }
+    return;
+  }
+  if (e.key === " " || e.key === "Spacebar" || e.code === "Space" || e.key === "Enter") {
+    /* Let focused buttons (Launch, Next, tabs…) handle Enter/Space natively
+       on menu screens; during play, Space fires. */
+    var tag = document.activeElement && document.activeElement.tagName;
+    var isSpace = e.key === " " || e.key === "Spacebar" || e.code === "Space";
+    if (G.phase === "playing" && isSpace) {
+      e.preventDefault();
+      if (e.repeat) return;
+      ensureAudio();
+      if (!G.fireLock) {
+        G.firing = true;
+        G.lastFire = 0;
+        fire();
+      }
+    } else if (G.phase === "feedback" && tag !== "BUTTON") {
+      e.preventDefault();
+      if (e.repeat) return;
+      G.fireLock = true;
+      nextAfterFeedback();
+    } else if (G.phase === "start" && tag !== "BUTTON") {
+      e.preventDefault();
+      if (e.repeat) return;
+      ensureAudio();
+      var run = runById(selectedPart);
+      startRun(run.questions, run.id);
+    } else if (G.phase === "over" && e.key === "Enter" && tag !== "BUTTON") {
+      e.preventDefault();
+      if (e.repeat) return;
+      var run2 = runById(selectedPart);
+      startRun(run2.questions, run2.id);
+    }
+  }
+  if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+    if (G.phase === "playing") setPhase("paused");
+    else if (G.phase === "paused") setPhase("playing");
+  }
+});
+window.addEventListener("keyup", function (e) {
+  var dir = KEY_MAP[e.key];
+  if (dir) G.keys[dir] = false;
+  if (e.key === " " || e.key === "Spacebar" || e.code === "Space") {
+    G.firing = false;
+    G.fireLock = false;
+  }
+});
+
+canvas.addEventListener("pointerdown", function (e) {
+  ensureAudio();
+  if (G.phase !== "playing") return;
+  var rect = canvas.getBoundingClientRect();
+  var px = e.clientX - rect.left;
+  var py = e.clientY - rect.top;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  var values = [true, false];
+  for (var i = 0; i < 2; i++) {
+    var tp = targetPos(values[i]);
+    if (Math.hypot(px - tp.x, py - tp.y) < tp.r * 1.35) {
+      G.lastFire = 0;
+      fire({ x: tp.x, y: tp.y });
+      return;
+    }
+  }
+  G.dragTarget = {
+    x: Math.max(0.06, Math.min(0.94, px / G.w)),
+    y: Math.max(shipMinY(), Math.min(shipMaxY(), py / G.h))
+  };
+  G.lastFire = 0;
+  fire();
+});
+canvas.addEventListener("pointermove", function (e) {
+  if (G.phase !== "playing" || e.buttons === 0) return;
+  var rect = canvas.getBoundingClientRect();
+  G.dragTarget = {
+    x: Math.max(0.06, Math.min(0.94, (e.clientX - rect.left) / G.w)),
+    y: Math.max(shipMinY(), Math.min(shipMaxY(), (e.clientY - rect.top) / G.h))
+  };
+});
+
+function holdKey(dir, down) { G.keys[dir] = down; }
+function bindHold(btn, dir) {
+  var lastPointer = 0;
+  btn.addEventListener("pointerdown", function (e) {
+    e.preventDefault(); ensureAudio(); lastPointer = performance.now(); holdKey(dir, true);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+    btn.addEventListener(ev, function () { holdKey(dir, false); });
+  });
+  /* Click fallback (keyboard focus + Enter, assistive tech): nudge once
+     when no real pointer press just handled it. */
+  btn.addEventListener("click", function () {
+    if (performance.now() - lastPointer < 400) return;
+    ensureAudio();
+    if (G.phase === "playing") {
+      G.ship.x = Math.max(0.06, Math.min(0.94, G.ship.x + (dir === "left" ? -0.07 : 0.07)));
+    }
+  });
+  btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+}
+bindHold(els.leftBtn, "left");
+bindHold(els.rightBtn, "right");
+var lastFirePointer = 0;
+els.fireBtn.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  ensureAudio();
+  lastFirePointer = performance.now();
+  G.fireLock = false;
+  G.firing = true;
+  G.lastFire = 0;
+  fire();
+});
+els.fireBtn.addEventListener("click", function () {
+  if (performance.now() - lastFirePointer < 400) return;
+  ensureAudio();
+  G.fireLock = false;
+  G.lastFire = 0;
+  fire();
+});
+["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+  els.fireBtn.addEventListener(ev, function () { G.firing = false; });
+});
+els.fireBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+function toggleMute() {
+  muted = !muted;
+  storeSet("tfss-muted", muted ? "1" : "0");
+  syncMute();
+}
+els.muteBtn.addEventListener("click", toggleMute);
+els.muteBtnStart.addEventListener("click", toggleMute);
+els.pauseBtn.addEventListener("click", function () {
+  if (G.phase === "playing") setPhase("paused");
+  else if (G.phase === "paused") setPhase("playing");
+});
+els.resumeBtn.addEventListener("click", function () { setPhase("playing"); });
+els.quitBtn.addEventListener("click", function () { resetToStart(selectedPart); });
+els.launchBtn.addEventListener("click", function () {
+  var run = runById(selectedPart);
+  startRun(run.questions, run.id);
+});
+els.nextBtn.addEventListener("click", nextAfterFeedback);
+els.playAgainBtn.addEventListener("click", function () {
+  var run = runById(G.part);
+  startRun(run.questions, run.id);
+});
+els.replayMissedBtn.addEventListener("click", function () {
+  startRun(G.missed.slice(), G.part);
+});
+els.choosePartBtn.addEventListener("click", function () { resetToStart(selectedPart); });
+
+/* Download a standalone copy of this very file, so the game can be
+   exported, emailed or opened offline as one HTML file. */
+els.downloadBtn.addEventListener("click", function () {
+  var clone = document.documentElement.cloneNode(true);
+  var html = "<!doctype html>\n" + clone.outerHTML;
+  var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "true-or-false-space-shooter.html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+});
+
+/* ---------- init ---------- */
+G.part = selectedPart;
+syncMute();
+syncHud();
+resize();
+setPhase("start");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
